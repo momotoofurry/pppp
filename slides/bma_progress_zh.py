@@ -284,20 +284,22 @@ class BMADeck:
         self.s08_lit3_combined()
         self.s09_gap_and_goal()
         self.s10_arch()
-        self.s11_method_features()
-        self.s12_method_lda_acc()
-        self.s13_method_hindsight()
-        self.s14_method_assist()
-        self.s15_embedded_arch()
-        self.s16_mcu_resources()
-        self.s17_res_grabmyo_r20()
-        self.s18_res_grabmyo_hindsight()
-        self.s19_res_redonning_summary()
-        self.s20_res_new_fw_50d()
-        self.s21_res_closed_loop()
-        self.s22_res_manual_cmp()
-        self.s23_discussion()
-        self.s24_conclusion()
+        self.s11_sensors_and_gestures()
+        self.s12_method_features()
+        self.s13_method_lda_acc()
+        self.s14_method_hindsight()
+        self.s15_method_assist()
+        self.s16_embedded_arch()
+        self.s17_mcu_resources()
+        self.s18_res_grabmyo_r20()
+        self.s19_res_grabmyo_hindsight()
+        self.s20_res_s9_to_s7()
+        self.s21_res_redonning_summary()
+        self.s22_res_new_fw_50d()
+        self.s23_res_closed_loop()
+        self.s24_res_manual_cmp()
+        self.s25_discussion()
+        self.s26_conclusion()
 
     # ------------------------------------------------------------------
     def s01_cover(self):
@@ -476,43 +478,75 @@ class BMADeck:
                  '全部特徵提取、分類決策與模型更新均在 STM32H753 執行；PC 僅透傳原始肌電與執行機械臂共享自主控制，成功放下後回傳標籤區間。',
                  size=14.5, color=DARK)
 
-    def s11_method_features(self):
-        s = self.content_slide('方法（一）：對數振幅與 4×4 黎曼切空間特徵（50 維）', '系統與方法')
+    def s11_sensors_and_gestures(self):
+        s = self.content_slide('感測配置與核心 7 手勢設計（4 通道前臂肌群）', '系統與方法')
+        # Top compact 4-channel strip
+        add_text(s, 0.60, 1.44, 12.10, 0.34,
+                 '感測規格：4 通道 Delsys Trigno Avanti 無線表面肌電（2,000 Hz · 4 階 Butterworth 10–500 Hz · 200 ms 視窗 / 100 ms 步長）',
+                 size=13.2, bold=True, color=BLUE_D)
+        chs = [
+            ('CH1 · EDC（伸指肌）', '手腕上抬、張手'),
+            ('CH2 · FDS（指淺屈肌）', '手腕下壓、握拳'),
+            ('CH3 · FCR/FPL（橈側）', '橈側偏移（往左）'),
+            ('CH4 · FCU（尺側屈腕肌）', '尺側偏移（往右）'),
+        ]
+        for i, (ch_t, ch_b) in enumerate(chs):
+            cx = 0.60 + i * 3.08
+            add_box(s, cx, 1.84, 2.90, 0.78, fill=BLUE_SOFT, line=BLUE, lw=0.7)
+            add_text(s, cx + 0.10, 1.90, 2.70, 0.32, ch_t, size=12.0, bold=True, color=BLUE_D)
+            add_text(s, cx + 0.10, 2.24, 2.70, 0.30, ch_b, size=11.0, color=GREY)
+
+        # Core 7-gesture table
+        headers = ['核心手勢（共 7 類）', '模式 1（平面對準）', '模式 2（鎖定目標後深度取放）', '成立條件']
+        rows = [
+            ['1. 手腕上抬（WristExt）', '往上移動', '往前靠近物體／送入架位', '連續 5 窗 (0.5 s)'],
+            ['2. 手腕下壓（WristFlex）', '往下移動', '往後退出至安全平面', '連續 5 窗 (0.5 s)'],
+            ['3. 橈側偏移（RadialDev）', '往左移動', '架內忽略；退出即回模式 1', '連續 5 窗 (0.5 s)'],
+            ['4. 尺側偏移（UlnarDev）', '往右移動', '架內忽略；退出即回模式 1', '連續 5 窗 (0.5 s)'],
+            ['5. 握拳（Fist）', '停止', '於鎖定物體處「閉合夾爪抓取」', '連續 5 窗 (0.5 s)'],
+            ['6. 張手（HandOpen）', '停止', '於合法空位「張開夾爪放下」', '連續 5 窗 (0.5 s)'],
+            ['7. 放鬆（Rest）', '立即煞停', '立即煞停', '僅需 2 窗 (0.2 s)'],
+        ]
+        add_table(s, 0.60, 2.78, 12.10, 3.88, headers, rows,
+                  col_widths=[2.85, 2.15, 4.75, 2.35], font_size=11.4, center_cols=(1, 3))
+
+    def s12_method_features(self):
+        s = self.content_slide('方法（一）：4 通道 50 維特徵（對數＋黎曼）', '系統與方法')
         # Left: Log amplitude (clean white + subtle blue top rule)
         add_line(s, 0.60, 1.52, 5.80, color=BLUE, pt=2.5)
-        add_text(s, 0.60, 1.65, 5.80, 0.40, '1. 單通道乘法結構：對數振幅變換（40 維）', size=16.0, bold=True, color=BLUE_D)
-        add_text(s, 0.60, 2.10, 5.80, 0.65,
-                 '肌電振幅為「出力大小 F × 手勢空間樣式 g」；取對數後出力化為共同平移，使各類共變異數更一致、契合 LDA 假設：',
-                 size=13.5, color=GREY, line_sp=1.28)
-        M.eq_box(s, 0.60, 2.88, 5.80, 1.00, [
+        add_text(s, 0.60, 1.65, 5.80, 0.40, '1. 單通道 10 特徵 × 4 通道：對數振幅（40 維）', size=15.5, bold=True, color=BLUE_D)
+        add_text(s, 0.60, 2.08, 5.80, 0.72,
+                 '每通道萃取時域 6 種（RMS、MAV、WL、ZC、SSC、偏度）與頻域 4 種（MNF、MDF、PKF、VCF）；針對振幅特徵（RMS/MAV/WL）取對數消除出力倍數差異：',
+                 size=12.6, color=GREY, line_sp=1.24)
+        M.eq_box(s, 0.60, 2.90, 5.80, 1.00, [
             ('eq', cat(sub(w('RMS'), w('ch')), w(' = '), t('F'), w(' · '), sub(t('g'), w('c,ch')),
                        w('   ⇒   '), fn('log', sub(w('RMS'), w('ch'))), w(' = '), fn('log', t('F')), w(' + '), fn('log', sub(t('g'), w('c,ch')))),
              'log RMS = log F + log g'),
-        ], size=16.0, align='ctr', color=BLUE_D)
+        ], size=15.8, align='ctr', color=BLUE_D)
         add_bullets(s, 0.60, 4.10, 5.80, 2.40, [
             ('分布收斂佐證：', '類內偏度 0.56–0.67 → 0.31–0.40；類別標準差倍數差距 11–34× → 3–25×。'),
             ('保留原始活動度：', '取對數前保存原始 MAV 總和供靜止／動作門檻使用，避免破壞閘門。'),
             ('感測異常防護：', '加入有限值檢查，電極脫落或全零視窗不產生 NaN 崩潰。'),
-        ], size=13.2, sp_after=8)
+        ], size=13.0, sp_after=7)
 
         # Right: 4x4 Riemannian TS
         add_line(s, 6.90, 1.52, 5.80, color=TEAL, pt=2.5)
-        add_text(s, 6.90, 1.65, 5.80, 0.40, '2. 跨肌群空間幾何：4×4 黎曼切空間（+10 維）', size=16.0, bold=True, color=TEAL)
-        add_text(s, 6.90, 2.10, 5.80, 0.65,
-                 '4 顆電極的 4×4 協方差矩陣落在正定對稱流形上；以該次配戴之幾何平均對齊後投射至 10 維歐氏切空間：',
-                 size=13.5, color=GREY, line_sp=1.28)
-        M.eq_box(s, 6.90, 2.88, 5.80, 1.00, [
+        add_text(s, 6.90, 1.65, 5.80, 0.40, '2. 跨肌群空間幾何：4×4 黎曼切空間（+10 維）', size=15.5, bold=True, color=TEAL)
+        add_text(s, 6.90, 2.08, 5.80, 0.72,
+                 '4 顆電極的 4×4 樣本協方差矩陣落在正定對稱流形上；以該次配戴之幾何平均對齊後投射至 10 維歐氏切空間：',
+                 size=12.6, color=GREY, line_sp=1.24)
+        M.eq_box(s, 6.90, 2.90, 5.80, 1.00, [
             ('eq', cat(M.hat(t('C')), w(' = '), sup(bar(t('R')), w('−½')), w(' '), t('C'), w(' '), sup(bar(t('R')), w('−½')),
                        w(' ,    '), t('t'), w(' = '), fn('upper', par(fn('log', M.hat(t('C'))))), w(' ∈ '), sup(w('ℝ'), w('10'))),
              'C_hat = R_bar^(-1/2) C R_bar^(-1/2), t = upper(log C_hat)'),
-        ], size=16.0, align='ctr', color=TEAL)
+        ], size=15.8, align='ctr', color=TEAL)
         add_bullets(s, 6.90, 4.10, 5.80, 2.40, [
             ('對抗重貼偏移：', '白化對齊有效吸收電極旋轉、微位移與接觸阻抗變化。'),
             ('純 C99 雙精度實作：', '4×4 Jacobi 特徵分解即可完成，無需外部函式庫、可直接部署於 MCU。'),
             ('50 維互補融合：', '對數 40 維（單通道時頻）＋黎曼 10 維（跨通道協同）兼顧精準與輕量。'),
-        ], size=13.2, sp_after=8)
+        ], size=13.0, sp_after=7)
 
-    def s12_method_lda_acc(self):
+    def s13_method_lda_acc(self):
         s = self.content_slide('方法（二）：可加充分統計量與 OAS 收縮 LDA', '系統與方法')
         M.eq_box(s, 0.60, 1.55, 12.10, 2.55, [
             ('txt', '1. 每次配戴 d 僅儲存三組累加量，跨配戴直接相加（記憶體固定，與天數無關）：', True),
@@ -539,7 +573,7 @@ class BMADeck:
             add_text(s, cx, 4.60, 3.85, 0.40, ct, size=16.5, bold=True, color=BLUE)
             add_text(s, cx, 5.08, 3.85, 1.35, cb, size=14.0, color=DARK, line_sp=1.32)
 
-    def s13_method_hindsight(self):
+    def s14_method_hindsight(self):
         s = self.content_slide('方法（三）：事後任務確認標籤與 60 Hz 品質閘門', '系統與方法')
         M.eq_box(s, 0.60, 1.55, 12.10, 2.20, [
             ('txt', '機械臂成功放下物體後，回溯該次取放之歷史視窗（最多 60 秒 / 600 視窗），僅保留高確定片段：', True),
@@ -560,7 +594,7 @@ class BMADeck:
             ('60 Hz 工頻品質閘門：', '校正前自動偵測電源干擾，運行中以絕對工頻能量濾除受污染視窗（乾淨視窗誤標僅 1.9%），防止模型被雜訊毒化。'),
         ], size=14.8, sp_after=10)
 
-    def s14_method_assist(self):
+    def s15_method_assist(self):
         s = self.content_slide('方法（四）：雙模式意圖鎖定共享自主與安全控制層', '系統與方法')
         # Left: Bayesian intent locking
         add_line(s, 0.60, 1.52, 6.00, color=BLUE, pt=2.5)
@@ -589,7 +623,7 @@ class BMADeck:
             ('通訊斷線自動停機：', '已通過故障注入測試（斷線或無預測訊號立即安全停機），並預留視覺物件定位接口。'),
         ], size=13.6, sp_after=11)
 
-    def s15_embedded_arch(self):
+    def s16_embedded_arch(self):
         s = self.content_slide('嵌入式實作：STM32H753 即時雙任務架構', '嵌入式實作')
         add_text(s, 0.60, 1.46, 12.10, 0.38,
                  'STM32H753（Arm Cortex-M7 · 480 MHz · FreeRTOS · 全靜態記憶體配置、無動態 malloc）',
@@ -632,36 +666,43 @@ class BMADeck:
                  '併發安全驗證：雙緩衝與 seqlock 皆已通過中斷搶佔插入測試（失敗更新不汙染現行模型）；學習滿載（CPU 96.74%）下，高優先分類延遲波動 ≤ 0.02 ms。',
                  size=13.8, color=DARK)
 
-    def s16_mcu_resources(self):
-        s = self.content_slide('MCU 硬體資源佔用與板上即時效能總覽', '嵌入式實作')
+    def s17_mcu_resources(self):
+        s = self.content_slide('MCU 原生 4 通道硬體資源與即時效能總覽', '嵌入式實作')
         add_img_fit(s, self.fig('fig_mcu_resources.png'), 0.55, 1.42, 12.20, 3.65)
 
-        headers = ['硬體資源 / 效能指標', 'STM32H753 容量 / 對照', '新版 4ch 50 維韌體（含 60s 緩衝）', '備註 / 板上實測']
+        headers = ['硬體資源 / 效能指標', 'STM32H753 容量 / 對照', '4 通道基礎版（40 維）', '4 通道對數＋黎曼版（50 維）']
         rows = [
-            ['程式空間（Flash）', '2,048 KB（2 MB）', '34.05 KB（1.66 %）', 'arm-none-eabi-gcc 14.3.1 實測編譯'],
-            ['靜態主記憶體（AXI RAM）', '512 KB', '305.87 KB（59.74 %）', '較舊版 8ch（382.69 KB）省 76.82 KB；4ch 基礎版僅 191.15 KB'],
-            ['高速資料記憶體（DTCMRAM）', '128 KB', '1.50 KB（1.17 %）', 'Task Stack 實測 rx 480 B / learn 540 B（各配置 2 KB）'],
-            ['推論與更新延遲（凍結版實測）', '小型 MLP：140.9 µs / 1,053 ms', '推論 15.2 µs / 更新 9.2 ms', '端到端延遲 6.70 ms（P99 7.38 ms）；滿載波動 ≤ 0.02 ms；新版待燒錄測時'],
+            ['程式空間（Flash）', '2,048 KB（2 MB）', '25.80 KB（1.26 %）', '34.05 KB（1.66 %）'],
+            ['靜態主記憶體（AXI RAM）', '512 KB', '191.15 KB（37.33 %，256 窗）', '305.87 KB（59.74 %，600 窗）'],
+            ['高速記憶體 / Stack', 'DTCM 128 KB / 各配 2 KB', 'DTCM 1.50 KB（1.17 %）', 'DTCM 1.50 KB · rx 480 B / learn 540 B'],
+            ['推論與更新耗時（板上實測）', '小型 MLP：140.9 µs / 1,053 ms', '推論 15.2 µs / 更新 9.2 ms', '延遲 6.70 ms（滿載波動 ≤ 0.02 ms；50 維待燒錄測時）'],
         ]
         add_table(s, 0.55, 5.16, 12.20, 1.68, headers, rows,
-                  col_widths=[2.70, 2.35, 2.75, 4.40], font_size=10.3)
+                  col_widths=[2.65, 2.55, 3.15, 3.85], font_size=10.3)
 
-    def s17_res_grabmyo_r20(self):
+    def s18_res_grabmyo_r20(self):
         s = self.content_slide('結果（一）：4×4 黎曼切空間讓 43 人跨日達 91.4%', '研究進度與結果')
         add_img_fit(s, self.fig('fig_grabmyo_r20.png'), 0.60, 1.42, 12.10, 4.65)
         add_text(s, 0.60, 6.18, 12.10, 0.55,
                  'GrabMyo（43 人、4 顆電極、第 8／29 天平均）：對數 40 維＋黎曼 10 維於 Zero-shot 提升 15.05 點（43/43 人全勝）、跨日累積達 91.41%（42/43 人勝過原始與對數特徵）。',
                  size=13.8, color=DARK)
 
-    def s18_res_grabmyo_hindsight(self):
+    def s19_res_grabmyo_hindsight(self):
         s = self.content_slide('結果（二）：跨天累積＋事後任務確認標籤逼近完美上限', '研究進度與結果')
         add_img_fit(s, self.fig('fig_grabmyo_hindsight.png'), 0.60, 1.44, 12.10, 4.55)
         add_text(s, 0.60, 6.14, 12.10, 0.55,
                  '(a) 首日固定模型掉 11–12 點；跨天累積回升 3–4 點；加入事後軟標籤達 +4.1～5.5 點。(b) 事後確認達 +5.03–5.30 點（完美上限 +5.50），遠勝偽標籤（+0.52，CI 跨 0）。',
                  size=13.8, color=DARK)
 
-    def s19_res_redonning_summary(self):
-        s = self.content_slide('結果（三）：不畫框兩次重配戴實測全數通過', '研究進度與結果')
+    def s20_res_s9_to_s7(self):
+        s = self.content_slide('結果（三）：7 類手勢＋門檻，誤觸發降 > 95%', '研究進度與結果')
+        add_img_fit(s, self.fig('fig_s9_s7.png'), 0.60, 1.44, 12.10, 4.50)
+        add_text(s, 0.60, 6.10, 12.10, 0.60,
+                 '早期 4 通道測試 9 類手勢（含單指手勢）且無活動度門檻時，休息誤觸發高達 34.7–39.7 次/分；收斂為 7 類核心手勢並加入活動度門檻後，誤觸發驟降至 0.63–1.71 次/分、正確率升至 89–94%。',
+                 size=13.6, color=DARK, line_sp=1.24)
+
+    def s21_res_redonning_summary(self):
+        s = self.content_slide('結果（四）：不畫框兩次重配戴實測全數通過', '研究進度與結果')
         add_text(s, 0.60, 1.44, 12.10, 0.42,
                  '實驗條件：4 顆無線電極貼前臂四肌群、電池供電、不畫記號拆掉擦淨後憑觸診重貼（兩次間隔 25 分鐘；0 掉包、0 削波、60 Hz 僅 2.5–4.8%）。',
                  size=13.8, color=GREY)
@@ -682,22 +723,22 @@ class BMADeck:
         add_table(s, 0.60, 2.00, 12.10, 4.45, headers, rows,
                   col_widths=[2.55, 2.25, 6.30, 1.00], font_size=11.5, center_cols=(3,))
 
-    def s20_res_new_fw_50d(self):
-        s = self.content_slide('結果（四）：新版 4ch 50 維韌體達 98.15%', '研究進度與結果')
+    def s22_res_new_fw_50d(self):
+        s = self.content_slide('結果（五）：新版 4ch 50 維韌體達 98.15%', '研究進度與結果')
         add_img_fit(s, self.fig('fig_s7_1202.png'), 0.60, 1.42, 12.10, 4.50)
         add_text(s, 0.60, 6.08, 12.10, 0.62,
                  '逐視窗驗證：兩次錄音共 13,775 個執行視窗，C 韌體與 Python 分類及活動閘門 100.000% 完全一致；端對端指令準確率平均 98.15%（配戴 2 達 100% 零錯漏），休息誤觸發降至 0.94 次/分。',
                  size=13.8, color=DARK, line_sp=1.25)
 
-    def s21_res_closed_loop(self):
-        s = self.content_slide('結果（五）：閉迴路邊用邊學，錯向降 12.63 點', '研究進度與結果')
+    def s23_res_closed_loop(self):
+        s = self.content_slide('結果（六）：閉迴路邊用邊學，錯向降 12.63 點', '研究進度與結果')
         add_img_fit(s, self.fig('fig_closedloop.png'), 0.60, 1.44, 12.10, 4.55)
         add_text(s, 0.60, 6.14, 12.10, 0.55,
                  '以真實 C 韌體與真實錄音於 Gazebo 進行閉迴路取放（標籤錯誤率僅 0.5–0.7%）：原本較弱的配戴 2 錯向比例由 19.6% 降至 6.9%、快 6.5 秒；原本已佳的配戴 1 維持穩定不毒化。',
                  size=13.8, color=DARK)
 
-    def s22_res_manual_cmp(self):
-        s = self.content_slide('結果（六）：擁擠場景零碰撞、切模式負擔降 9 倍', '研究進度與結果')
+    def s24_res_manual_cmp(self):
+        s = self.content_slide('結果（七）：擁擠場景零碰撞、切模式負擔降 9 倍', '研究進度與結果')
         add_img_fit(s, self.fig('fig_manual_cmp.png'), 0.60, 1.44, 12.10, 4.05)
         add_line(s, 0.60, 5.62, 12.10, color=LINE_C, pt=0.9)
         add_bullets(s, 0.60, 5.76, 12.10, 1.08, [
@@ -705,7 +746,7 @@ class BMADeck:
             ('200 組配對公平手動切換基線（實測錯誤率 17.4%）：', '意圖鎖定雙模式達 100% 成功（手動 96.5%）、0% 碰撞（手動 33.5%）、模式切換時間僅佔 1.1%（手動 9.9%），快 5.7 秒。'),
         ], size=13.2, sp_after=4)
 
-    def s23_discussion(self):
+    def s25_discussion(self):
         s = self.content_slide('討論與目前研究限制', '討論與限制')
         add_line(s, 0.60, 1.54, 5.80, color=BLUE, pt=2.5)
         add_text(s, 0.60, 1.68, 5.80, 0.42, '核心討論', size=17.5, bold=True, color=BLUE_D)
@@ -723,7 +764,7 @@ class BMADeck:
             ('閉迴路與訊號轉送邊界：', '目前閉迴路於模擬環境完成，Kinova 真機實驗為下一階段；肌電原始訊號仍經 PC 透傳至 MCU。'),
         ], size=14.0, sp_after=12)
 
-    def s24_conclusion(self):
+    def s26_conclusion(self):
         s = self.content_slide('結論與下一步工作', '結論與未來工作')
         concs = [
             ('1. 幾何對齊＋跨天累積有效', '4×4 黎曼切空間＋對數特徵讓 GrabMyo 43 人跨日達 91.41%（Zero-shot 43/43 全勝），個人不畫框跨次累積達 94.29%。'),

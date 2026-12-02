@@ -141,27 +141,27 @@ def fig_mcu_resources():
     fig = plt.figure(figsize=(11.8, 4.55))
     gs = fig.add_gridspec(1, 3, width_ratios=[1.25, 1.0, 1.0], wspace=0.34)
 
-    # Panel 1: STM32H753 AXI RAM & Flash utilization across firmware versions
+    # Panel 1: Native 4-channel STM32H753 AXI RAM utilization ONLY
     ax1 = fig.add_subplot(gs[0, 0])
-    vers = ['舊版 8ch\n(80維/256窗)', '原生 4ch 基礎\n(40維/256窗)', '新版 4ch 黎曼\n(50維/600窗)']
-    ram = [382.69, 191.15, 305.87]
-    pct = [74.7, 37.3, 59.7]
-    cols = [GREY_L, BLUE_L, BLUE]
+    vers = ['4 通道基礎版\n(40 維 / 256 窗)', '4 通道對數＋黎曼版\n(50 維 / 600 窗)']
+    ram = [191.15, 305.87]
+    pct = [37.3, 59.7]
+    cols = [BLUE_L, BLUE]
     x = np.arange(len(vers))
-    bars = ax1.bar(x, ram, width=0.52, color=cols, zorder=3)
+    bars = ax1.bar(x, ram, width=0.46, color=cols, zorder=3)
     ax1.axhline(512.0, color=RED, ls='--', lw=1.4, zorder=4)
-    ax1.text(2.38, 520, 'AXI RAM 上限 512 KB', ha='right', va='bottom', fontsize=8.8, fontweight='bold', color=RED)
+    ax1.text(1.36, 520, 'AXI RAM 上限 512 KB', ha='right', va='bottom', fontsize=8.8, fontweight='bold', color=RED)
     for b, r, p in zip(bars, ram, pct):
-        ax1.text(b.get_x() + b.get_width()/2, r + 10, f'{r:.1f} KB\n({p:.1f}%)',
-                 ha='center', va='bottom', fontsize=9.2, fontweight='bold', color=DARK)
-    ax1.annotate('比舊版省 76.8 KB\n且多 4×4 黎曼＋60s 緩衝',
-                 xy=(2.0, 372), xytext=(1.15, 430), ha='center', fontsize=8.2, fontweight='bold', color=TEAL,
-                 bbox=dict(boxstyle='round,pad=0.20', fc=TEAL_BG, ec=TEAL, lw=1.0),
+        ax1.text(b.get_x() + b.get_width()/2, r + 10, f'{r:.2f} KB\n({p:.1f}%)',
+                 ha='center', va='bottom', fontsize=9.6, fontweight='bold', color=DARK)
+    ax1.annotate('尚餘 206 KB (40.3%)\n含 4×4 黎曼＋60s 緩衝',
+                 xy=(1.0, 378), xytext=(0.42, 435), ha='center', fontsize=8.4, fontweight='bold', color=TEAL,
+                 bbox=dict(boxstyle='round,pad=0.22', fc=TEAL_BG, ec=TEAL, lw=1.0),
                  arrowprops=dict(arrowstyle='->', color=TEAL, lw=1.2))
     ax1.set_xticks(x)
-    ax1.set_xticklabels(vers, fontsize=8.8, fontweight='bold')
+    ax1.set_xticklabels(vers, fontsize=9.2, fontweight='bold')
     ax1.set_ylabel('靜態 AXI RAM（KB，1 KB = 1024 B）', fontsize=9.5, fontweight='bold')
-    ax1.set_title('(a) STM32H753 靜態 RAM 佔用', fontsize=10.8, fontweight='bold', color=BLUE_D, pad=10)
+    ax1.set_title('(a) 原生 4 通道靜態 RAM 佔用', fontsize=10.8, fontweight='bold', color=BLUE_D, pad=10)
     ax1.set_ylim(0, 595)
     clean_ax(ax1, 'y')
 
@@ -396,8 +396,46 @@ def fig_manual_cmp():
     plt.close(fig)
 
 
+def fig_s9_s7():
+    """Slide 20: 9 gestures -> 7 core gestures + activity gate (>95% false-trigger drop)."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 4.25))
+    x = np.arange(2); w = 0.34
+    lbl = ['早期配戴 1', '早期配戴 2']
+
+    b1 = ax1.bar(x - w/2, [71.2, 61.3], w, label='原 9 手勢（無活動度門檻）', color='#BFBFBF', zorder=3)
+    b2 = ax1.bar(x + w/2, [94.4, 88.9], w, label='核心 7 手勢＋活動度門檻', color=BLUE, zorder=3)
+    ax1.axhline(80.0, color=TEAL, ls='--', lw=1.3, label='目標門檻 (80%)')
+    for bars in [b1, b2]:
+        for b in bars:
+            h = b.get_height()
+            ax1.text(b.get_x() + b.get_width()/2, h + 1.2, f'{h:.1f}%', ha='center', va='bottom', fontsize=10.0, fontweight='bold')
+    ax1.set_xticks(x); ax1.set_xticklabels(lbl, fontsize=10.5, fontweight='bold')
+    ax1.set_ylabel('指令正確率（%）', fontsize=10.5, fontweight='bold')
+    ax1.set_title('(a) 收斂為 7 手勢後正確率大幅提升', fontsize=11.2, fontweight='bold', color=BLUE_D, pad=10)
+    ax1.set_ylim(0, 112); ax1.legend(loc='lower right', fontsize=8.8)
+    clean_ax(ax1, 'y')
+
+    c1 = ax2.bar(x - w/2, [34.7, 39.7], w, label='原 9 手勢（無活動度門檻）', color=RED, zorder=3)
+    c2 = ax2.bar(x + w/2, [0.63, 1.71], w, label='核心 7 手勢＋活動度門檻', color=TEAL, zorder=3)
+    ax2.axhline(2.0, color=BLUE_D, ls='--', lw=1.3, label='目標門檻 (<= 2.0 次/分)')
+    for bars in [c1, c2]:
+        for b in bars:
+            h = b.get_height()
+            ax2.text(b.get_x() + b.get_width()/2, h + 0.8, f'{h:.2f}' if h < 5 else f'{h:.1f}',
+                     ha='center', va='bottom', fontsize=10.0, fontweight='bold')
+    ax2.set_xticks(x); ax2.set_xticklabels(lbl, fontsize=10.5, fontweight='bold')
+    ax2.set_ylabel('休息誤觸發率（次/分）', fontsize=10.5, fontweight='bold')
+    ax2.set_title('(b) 休息時誤觸發降低 > 95%', fontsize=11.2, fontweight='bold', color=BLUE_D, pad=10)
+    ax2.set_ylim(0, 48); ax2.legend(loc='upper left', fontsize=8.8)
+    clean_ax(ax2, 'y')
+
+    plt.tight_layout(pad=0.6)
+    fig.savefig(os.path.join(OUT, 'fig_s9_s7.png'), facecolor='white')
+    plt.close(fig)
+
+
 if __name__ == '__main__':
     for fn_ in [fig_arch, fig_mcu_resources, fig_grabmyo_r20, fig_grabmyo_hindsight,
-                fig_s7_1202, fig_closedloop, fig_manual_cmp]:
+                fig_s9_s7, fig_s7_1202, fig_closedloop, fig_manual_cmp]:
         fn_()
         print('OK:', fn_.__name__)
