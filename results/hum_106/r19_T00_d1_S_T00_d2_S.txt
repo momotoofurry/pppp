@@ -1,0 +1,7 @@
+R19 (35.106): T 7.07 uV, RHO 0.5; days ['T00_d1_S', 'T00_d2_S']
+A T00_d1_S: cued Rest over T 0 % -> alert False; truth median 1.33 uV -> must not alert -> right
+A T00_d2_S: cued Rest over T 0 % -> alert False; truth median 1.54 uV -> must not alert -> right
+Rule A: 2/2 judged sessions right -> PASS
+Rule B: HARMFUL windows 1 recall 0.0 % (not judged: < 30); CLEAN windows 15256 false flags 1.9 % -> PASS
+  T00_d1_S: task windows flagged 3.5 %; cued: WristExt 10 %, WristFlex 0 %, RadialDev 3 %, UlnarDev 2 %, HandOpen 2 %, Fist 11 %, Rest 0 %
+  T00_d2_S: task windows flagged 3.2 %; cued: WristExt 8 %, WristFlex 0 %, RadialDev 4 %, UlnarDev 2 %, HandOpen 0 %, Fist 3 %, Rest 0 %
