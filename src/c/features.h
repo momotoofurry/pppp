@@ -19,8 +19,15 @@
 #define FE_WIN 400
 #define FE_STEP 200
 #define FE_NFFT 512
+#ifndef FE_LOG_AMP
+#define FE_LOG_AMP 0            /* R16: 1 = log(max(v, 1e-12)) on RMS / WL / MAV */
+#endif
+#ifndef FE_RIEMANN
+#define FE_RIEMANN 0            /* R20: 1 = append 10-D 4x4 Riemannian tangent space (requires FE_CH == 4) */
+#endif
 #define FE_NFEAT 10
-#define FE_DIM (FE_CH * FE_NFEAT)
+#define FE_BASE_DIM (FE_CH * FE_NFEAT)
+#define FE_DIM (FE_BASE_DIM + (FE_RIEMANN ? 10 : 0))
 #define FE_FS 2000.0f
 
 void fe_init(void);                         /* tables (window, twiddles) */
@@ -29,5 +36,11 @@ void fe_reset(void);                        /* zero filter state, empty window (
 int fe_push(const float *x, float *feat);
 /* z-score with the calibration statistics, then Q5.10 int16 (round half to even, saturating) */
 void fe_normalize_q16(const float *feat, const float *mu, const float *inv_sd, int16_t *out);
+/* raw MAV sum across FE_CH of the latest window (before FE_LOG_AMP; used by the activity gate) */
+float fe_last_activity(void);
+#if FE_RIEMANN
+/* regularized 4x4 sample covariance upper triangle (10 floats) of the latest window */
+void fe_last_cov(float cov10[10]);
+#endif
 unsigned fe_static_bytes(void);
 int fe_recording(const float *x, int n, float *out, int max_win);   /* PC check helper */

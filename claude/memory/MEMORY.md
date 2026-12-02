@@ -19,3 +19,4 @@
 - [Kinova control on WSL](kinova-control-on-wsl.md) — WSL on one laptop (2026-11-25); "WSL pauses" were a kernel tick fault (monotonic 5.3 % slow), check loop_jitter rate+tick
 - [S7 recording: pending analyses](s7-recording-pending-analyses.md) — after T00_d1_S/d2_S run P1/P2 + R16 (log) + R19 (60 Hz gate); then next firmware
 - [Phase 1 assist upgrades & 4ch firmware](assist-phase1-and-4ch-2026-11-28.md) — 4ch s7_4ch (191.2 KB RAM), NaN guard, manual baseline, grip_cmds fix, 50 Hz smoother, SVD IK, /assist_world/objects
+- [s7_4ch_r20 firmware PC-verified](s7-recording-pending-analyses.md) — T00_d1_S/d2_S passed P1/P2+R16+R19+R20; s7_4ch_r20 (50-D Log40D+TS10) 100.000% C/Py agree (13775/13775), 98.15% probe, 0.94/min rest, STM32 Flash 34.05 KB / RAM 305.87 KB

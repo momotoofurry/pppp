@@ -5,6 +5,10 @@
 #include <string.h>
 
 #include "features.h"
+#if FE_RIEMANN
+#include "riemann4.h"
+_Static_assert(FE_CH == 4, "FE_RIEMANN requires FE_CH == 4");
+#endif
 
 /* the class of a window indexes the decision votes; the task label's valid mask is one byte (bit c = class c) */
 _Static_assert(LD_CLASSES == DC_CLASSES, "build with the same -DLD_CLASSES and -DDC_CLASSES");
@@ -21,6 +25,13 @@ static volatile int s_mode;
 static volatile uint8_t s_fit_request;
 static float s_lab_x[RTL_LABEL_MAX][FE_DIM];    /* start-up windows of this session, raw features */
 static uint8_t s_lab_y[RTL_LABEL_MAX];
+#if FE_LOG_AMP
+static float s_lab_act[RTL_LABEL_MAX];          /* raw MAV sum per cued window for activity gate */
+#endif
+#if FE_RIEMANN
+static float s_lab_cov[RTL_LABEL_MAX][10];      /* 4x4 covariance upper tri per cued window */
+static float s_r4_ref[16];                      /* session R_RA^{-1/2} (4x4 row-major) */
+#endif
 static int s_label = -1;
 static uint8_t s_new_session = 1;
 static float s_mu[FE_DIM], s_inv_sd[FE_DIM];    /* z-score of this session */
@@ -63,6 +74,12 @@ static uint8_t s_range_cls[RTL_RANGE_Q];
 unsigned rtl_static_bytes(void)
 {
     return (unsigned)(sizeof s_cfg + sizeof s_pk + sizeof s_cnt + sizeof s_dc + sizeof s_lab_x + sizeof s_lab_y +
+#if FE_LOG_AMP
+                      sizeof s_lab_act +
+#endif
+#if FE_RIEMANN
+                      sizeof s_lab_cov + sizeof s_r4_ref +
+#endif
                       sizeof s_mu + sizeof s_inv_sd + sizeof s_feat + sizeof s_q + sizeof s_tx_seq + sizeof s_run +
                       sizeof s_pend + sizeof s_prior + sizeof s_act + sizeof s_hist_q + sizeof s_hist_w +
                       sizeof s_hist_g);
@@ -157,6 +174,15 @@ static float activity(const float *feat)
     return a;
 }
 
+static float lab_activity(int i)
+{
+#if FE_LOG_AMP
+    return s_lab_act[i];
+#else
+    return activity(s_lab_x[i]);
+#endif
+}
+
 /* median of the activity of the cued windows of class c (numpy.median: mean of the two middle values) */
 static float class_median(int n, int c)
 {
@@ -164,7 +190,7 @@ static float class_median(int n, int c)
     for (int i = 0; i < n; i++) {
         if (s_lab_y[i] != c)
             continue;
-        float v = activity(s_lab_x[i]);
+        float v = lab_activity(i);
         int j = m++;
         while (j > 0 && s_act[j - 1] > v) {
             s_act[j] = s_act[j - 1];
@@ -184,7 +210,7 @@ static float pooled_median(int n)
     for (int i = 0; i < n; i++) {
         if (s_lab_y[i] == LD_CLASSES - 1 || !ld_is_active(s_lab_y[i]))
             continue;
-        float v = activity(s_lab_x[i]);
+        float v = lab_activity(i);
         int j = m++;
         while (j > 0 && s_act[j - 1] > v) {
             s_act[j] = s_act[j - 1];
@@ -227,8 +253,16 @@ static void on_window(void)
     }
     if (s_mode == RTL_MODE_LABEL) {
         if (s_label >= 0 && (int)s_cnt.label_windows < RTL_LABEL_MAX) {
-            memcpy(s_lab_x[s_cnt.label_windows], s_feat, sizeof s_feat);
-            s_lab_y[s_cnt.label_windows++] = (uint8_t)s_label;
+            const uint32_t lw = s_cnt.label_windows;
+            memcpy(s_lab_x[lw], s_feat, sizeof s_feat);
+#if FE_LOG_AMP
+            s_lab_act[lw] = fe_last_activity();
+#endif
+#if FE_RIEMANN
+            fe_last_cov(s_lab_cov[lw]);
+#endif
+            s_lab_y[lw] = (uint8_t)s_label;
+            s_cnt.label_windows = lw + 1;
             if (s_cnt.label_windows == RTL_LABEL_MAX)
                 status(RTL_EV_LABEL_FULL, RTL_LABEL_MAX);
         }
@@ -237,6 +271,13 @@ static void on_window(void)
     if (s_mode != RTL_MODE_RUN)
         return;
     float sc[LD_CLASSES];
+#if FE_RIEMANN
+    {
+        float cov10[10];
+        fe_last_cov(cov10);
+        r4_tangent(cov10, s_r4_ref, s_feat + FE_BASE_DIM);
+    }
+#endif
     fe_normalize_q16(s_feat, s_mu, s_inv_sd, s_q);
     int top = ld_scores(s_q, sc);
     float second = -INFINITY;
@@ -250,7 +291,8 @@ static void on_window(void)
         accepted = ld_dist2(s_q, top) <= (float)s_cfg.dist2;
     s_cnt.classified++;
     uint8_t gated = 0;
-    if (s_gate_k > 0.0f && s_gate_thr > 0.0f && activity(s_feat) < s_gate_k * s_gate_thr) {
+    const float cur_act = FE_LOG_AMP ? fe_last_activity() : activity(s_feat);
+    if (s_gate_k > 0.0f && s_gate_thr > 0.0f && cur_act < s_gate_k * s_gate_thr) {
         gated = 1;                              /* not contracting: Rest, whatever the LDA says */
         top = LD_CLASSES - 1;
         accepted = 1;
@@ -557,12 +599,24 @@ void rtl_idle(void)
         if (n != i) {
             memcpy(s_lab_x[n], s_lab_x[i], sizeof s_lab_x[0]);
             s_lab_y[n] = s_lab_y[i];
+#if FE_LOG_AMP
+            s_lab_act[n] = s_lab_act[i];
+#endif
+#if FE_RIEMANN
+            memcpy(s_lab_cov[n], s_lab_cov[i], sizeof s_lab_cov[0]);
+#endif
         }
         n++;
     }
     int r = -3;
     const uint32_t t0 = now();
     if (n >= RTL_LABEL_MIN) {
+#if FE_RIEMANN
+        /* R20: session AIRM Riemannian mean of cued 4x4 covariances -> 10-D tangent space features */
+        r4_mean((const float (*)[10])s_lab_cov, n, s_r4_ref);
+        for (int i = 0; i < n; i++)
+            r4_tangent(s_lab_cov[i], s_r4_ref, s_lab_x[i] + FE_BASE_DIM);
+#endif
         /* z-score of the session = mean and (population) standard deviation of its start-up windows */
         for (int j = 0; j < FE_DIM; j++) {
             double m = 0.0, v = 0.0;

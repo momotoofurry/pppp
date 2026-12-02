@@ -6985,3 +6985,16 @@ PC 上，探索性。要回答口試或審稿常問的問題：為什麼用 LDA�
   - **R20-A（vs Base-40D）**：d1 +6.51、d2 +5.71、平均 **+6.11**、acc +3.49 → **PASS**。
   - **R20-B（vs Log-40D）**：d1 +1.11、d2 +1.59、平均 **+1.35** → **PASS**。
 - **決議**：四項預先登錄全部通過，開始實作下一版原生 4 通道韌體（整合 4 通道＋雙緩衝＋seqlock＋NaN 防護＋R16 取對數＋R20 50 維黎曼切空間＋`RTL_HIST=600`），板子 `rtl_task_s7f` 待 PC 逐位元驗證與編譯完成後再備份燒錄。
+
+### 35.112 原生 4 通道＋對數振幅＋4×4 黎曼切空間韌體（`s7_4ch_r20`，50 維）PC 逐位元驗證與 STM32H753 編譯（2026-12-02）
+
+- **實作架構**：於 `src/c/riemann4.{h,c}` 新增純 C99（雙精度浮點 Jacobi 特徵分解）之 4×4 SPD 矩陣 AIRM 幾何平均（`r4_mean`）與對數切空間映射（`r4_tangent`，10 維上三角含 $\sqrt{2}$ 非對角權重）；於 `src/c/features.{h,c}` 加入編譯旗標 `FE_LOG_AMP`（R16 對數 RMS/MAV/WL）與 `FE_RIEMANN`（R20 10 維切空間），並在取對數前保存原始 MAV 總和（`fe_last_activity()`）供活動度閘門使用；於 `src/c/rt_lda.c` 在背景 `rtl_idle()` 計算 AIRM 參考點並重投所有標註視窗。預設 8 通道路徑（`FE_CH=8, FE_LOG_AMP=0, FE_RIEMANN=0`）完全不變。
+- **預設組態 `s7_4ch_r20`**（`firmware/build_fw.sh`）：`-DFE_CH=4 -DFE_LOG_AMP=1 -DFE_RIEMANN=1 -DLD_DIM=50 -DRTL_HIST=600 -DRTL_LABEL_MAX=810 -DLD_CLASSES=9 -DDC_CLASSES=9`（線控封包維持 `PK_CH=8` 相容現有 `TrignoBridge`）。
+- **預佔安全測試（`ldacal_preempt_test.c`）**：預設 80 維與 `s7_4ch_r20` 50 維皆 `ALL OK`。
+- **PC 逐視窗 C vs Python 驗證（`src/check_rt_s7_r20.py`，於 `T00_d1_S`、`T00_d2_S`）**：
+  - `T00_d1_S`（6,942 執行視窗）：分類一致率 **100.000 %**、閘門一致率 **100.000 %**；C 端 probe 指令 **52/54（96.3 %）**（錯 1、漏 1），休息誤指令 **0.84 次／分**（4/4.78 分）。
+  - `T00_d2_S`（6,833 執行視窗）：分類一致率 **100.000 %**、閘門一致率 **100.000 %**；C 端 probe 指令 **54/54（100.0 %）**（錯 0、漏 0），休息誤指令 **1.05 次／分**（5/4.75 分）。
+  - 合計 **13,775 / 13,775 視窗（100.000 %）逐視窗一致**，probe 指令平均 **98.15 %**（106/108），休息誤指令 **0.94 次／分**（詳見 `results/riemann_110/s7_4ch_r20_c_verify.txt`）。
+- **STM32H753 交叉編譯（`arm-none-eabi-gcc 14.3.1`）與 8ch 迴歸**：
+  - `s7_4ch_r20`（50 維）：Flash **34,864 B（34.05 KB，1.66 % / 2 MB）**、AXI RAM **313,208 B（305.87 KB，59.74 % / 512 KB）**、DTCMRAM 1,536 B（1.17 %），較 8ch `s7`（AXI RAM 391,872 B / 382.69 KB）節省 **76.82 KB** RAM（`blink.bin` md5 `3db2b315be165d61f1b83aca3597160a`）。
+  - 預設 8ch `s7` 編譯與 `closed_loop_fw.py` 迴歸皆通過無異常；實體板子仍保留凍結版 `rtl_task_s7f`，待接上 STM32 後先備份再燒錄量測實機延遲與重播一致性。

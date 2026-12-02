@@ -1,0 +1,24 @@
+Report 35.112: s7_4ch_r20 (50-D = Log-40D + 4x4 Riemannian TS-10D, AIRM mean, RTL_HIST=600)
+PC C vs Python verification & STM32H753 cross-compilation (2026-12-02)
+
+1. Preemption safety test (ldacal_preempt_test.c):
+   - Default 80-D (8ch): ALL OK
+   - s7_4ch_r20 50-D (4ch + FE_LOG_AMP=1 + FE_RIEMANN=1): ALL OK
+
+2. PC C vs Python bit-exact check (src/check_rt_s7_r20.py on T00_d1_S, T00_d2_S):
+   - Static RAM (PC .so): fe=13.98 KB, ld=24.05 KB, rtl=263.02 KB, sum=301.05 KB
+   - T00_d1_S: fit=[0], gate_thr C=43718 nV vs Py=43717 nV
+     run windows 6942: class agree 100.000 %, gate agree 100.000 %
+     C probe cmds: right 52/54 (96.3 %), wrong 1, none 1 | rest 4/4.78 min = 0.84 / min
+   - T00_d2_S: fit=[0], gate_thr C=45301 nV vs Py=45301 nV
+     run windows 6833: class agree 100.000 %, gate agree 100.000 %
+     C probe cmds: right 54/54 (100.0 %), wrong 0, none 0 | rest 5/4.75 min = 1.05 / min
+   - Combined: 13,775/13,775 windows (100.000 % agree); probe 106/108 (98.15 %), rest 0.94 / min
+
+3. STM32H753 cross-compilation (arm-none-eabi-gcc 14.3.1, firmware/build_fw.sh):
+   - s7_4ch_r20 (50-D): FLASH 34,864 B (34.05 KB, 1.66 % of 2 MB),
+     AXI RAM 313,208 B (305.87 KB, 59.74 % of 512 KB), DTCMRAM 1,536 B (1.17 % of 128 KB),
+     image md5 3db2b315be165d61f1b83aca3597160a
+   - Default 8ch s7 regression build: FLASH 26,456 B (25.84 KB, 1.26 %),
+     AXI RAM 391,872 B (382.69 KB, 74.74 %), image md5 5cde4e1e4b241500f3eab2488a274a62
+   - Default 8ch closed_loop_fw.py (T00_d1_G, 1x10): PASS (100.0 % success, exit 0)

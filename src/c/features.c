@@ -22,11 +22,19 @@ static uint32_t s_count;                    /* samples since reset */
 static float s_hamm[FE_WIN];
 static float s_cos[FE_NFFT / 2], s_sin[FE_NFFT / 2];
 static float s_re[FE_NFFT], s_im[FE_NFFT];  /* FFT work, also holds the linearised window */
+static float s_last_act;                    /* sum of raw MAV across FE_CH for activity gate */
+#if FE_RIEMANN
+static float s_last_cov[10];                /* 4x4 demeaned sample covariance upper triangle */
+#endif
 
 unsigned fe_static_bytes(void)
 {
     return (unsigned)(sizeof s_z + sizeof s_ring + sizeof s_count + sizeof s_hamm + sizeof s_cos + sizeof s_sin +
-                      sizeof s_re + sizeof s_im);
+                      sizeof s_re + sizeof s_im + sizeof s_last_act
+#if FE_RIEMANN
+                      + sizeof s_last_cov
+#endif
+                      );
 }
 
 void fe_init(void)
@@ -148,11 +156,20 @@ static void channel_features(int ch, float *feat)
     if (!isfinite(skw)) skw = 0.0f;
     if (!isfinite(mnf)) mnf = 0.0f;
     if (!isfinite(vcf)) vcf = 0.0f;
-    feat[0 * FE_CH + ch] = sqrtf(s2 / FE_WIN);
+    float rms = sqrtf(s2 / FE_WIN);
+    float mav = sa / FE_WIN;
+    s_last_act += mav;
+#if FE_LOG_AMP
+    feat[0 * FE_CH + ch] = logf(rms > 1e-12f ? rms : 1e-12f);
+    feat[1 * FE_CH + ch] = logf(wl > 1e-12f ? wl : 1e-12f);
+    feat[4 * FE_CH + ch] = logf(mav > 1e-12f ? mav : 1e-12f);
+#else
+    feat[0 * FE_CH + ch] = rms;
     feat[1 * FE_CH + ch] = wl;
+    feat[4 * FE_CH + ch] = mav;
+#endif
     feat[2 * FE_CH + ch] = (float)ssc;
     feat[3 * FE_CH + ch] = (float)zc;
-    feat[4 * FE_CH + ch] = sa / FE_WIN;
     feat[5 * FE_CH + ch] = skw;
     feat[6 * FE_CH + ch] = vcf;
     feat[7 * FE_CH + ch] = kmed * df;
@@ -177,10 +194,50 @@ int fe_push(const float *x, float *feat)
     s_count++;
     if (s_count < FE_WIN || (s_count - FE_WIN) % FE_STEP != 0)
         return 0;
+    s_last_act = 0.0f;
     for (int ch = 0; ch < FE_CH; ch++)
         channel_features(ch, feat);
+#if FE_RIEMANN
+    {
+        int start = (int)(s_count % FE_WIN);
+        double mu[4] = {0};
+        for (int ch = 0; ch < 4; ch++) {
+            for (int n = 0; n < FE_WIN; n++)
+                mu[ch] += (double)s_ring[ch][(start + n) % FE_WIN];
+            mu[ch] /= (double)FE_WIN;
+        }
+        double C[10] = {0};
+        int idx = 0;
+        for (int i = 0; i < 4; i++)
+            for (int j = i; j < 4; j++) {
+                double s = 0.0;
+                for (int n = 0; n < FE_WIN; n++) {
+                    int p = (start + n) % FE_WIN;
+                    s += ((double)s_ring[i][p] - mu[i]) * ((double)s_ring[j][p] - mu[j]);
+                }
+                C[idx++] = s / (double)FE_WIN;
+            }
+        double tr = C[0] + C[4] + C[7] + C[9];
+        double ridge = 1e-6 * tr + 1e-15;
+        C[0] += ridge; C[4] += ridge; C[7] += ridge; C[9] += ridge;
+        for (int k = 0; k < 10; k++)
+            s_last_cov[k] = (float)C[k];
+    }
+#endif
     return 1;
 }
+
+float fe_last_activity(void)
+{
+    return s_last_act;
+}
+
+#if FE_RIEMANN
+void fe_last_cov(float cov10[10])
+{
+    memcpy(cov10, s_last_cov, sizeof s_last_cov);
+}
+#endif
 
 void fe_normalize_q16(const float *feat, const float *mu, const float *inv_sd, int16_t *out)
 {
