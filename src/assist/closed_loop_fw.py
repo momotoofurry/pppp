@@ -71,14 +71,21 @@ LSB = np.float32(2.5e-7)
 FPP = 20
 
 
-def build9():
+def build9(fw='s7'):
     import subprocess
-    lib_path = '/work/build/c/librtl9.so'
-    src = [os.path.join(R.CSRC, f) for f in R.SRC]
+    if fw == 's7_4ch_r20':
+        lib_path = '/work/build/c/librtl9_4ch_r20.so'
+        src = [os.path.join(R.CSRC, f) for f in R.SRC + ['riemann4.c']]
+        flags = ['-DFE_CH=4', '-DFE_LOG_AMP=1', '-DFE_RIEMANN=1', '-DLD_DIM=50',
+                 '-DRTL_HIST=600', '-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DRTL_LABEL_MAX=810']
+    else:
+        lib_path = '/work/build/c/librtl9.so'
+        src = [os.path.join(R.CSRC, f) for f in R.SRC]
+        flags = ['-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DRTL_LABEL_MAX=810']
     deps = src + [s[:-1] + 'h' for s in src]
     if not os.path.exists(lib_path) or os.path.getmtime(lib_path) < max(os.path.getmtime(s) for s in deps):
-        subprocess.run(['gcc', '-O2', '-std=c99', '-Wall', '-Wextra', '-fPIC', '-shared', '-o', lib_path,
-                        '-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DRTL_LABEL_MAX=810'] + src + ['-lm'], check=True)
+        subprocess.run(['gcc', '-O2', '-std=c99', '-Wall', '-Wextra', '-fPIC', '-shared', '-o', lib_path]
+                       + flags + src + ['-lm'], check=True)
     lib = ctypes.CDLL(lib_path)
     lib.rtl_init.argtypes = [ctypes.POINTER(R.Config)]
     lib.rtl_rx.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
@@ -411,6 +418,7 @@ def main():
     ap.add_argument('--out', default='/work/results/selftest_T00')
     ap.add_argument('--label-classes', default='all', choices=['all', 'dirs'])
     ap.add_argument('--tag', default='')
+    ap.add_argument('--fw', default='s7', choices=['s7', 's7_4ch_r20'])
     ap.add_argument('--grip-cmds', action='store_true')
     ap.add_argument('--prior', type=float, default=None)
     ap.add_argument('--prior-mass', type=float, default=0.8)
@@ -445,7 +453,7 @@ def main():
     global LABEL_CLASSES
     if a.label_classes == 'dirs':
         LABEL_CLASSES = ('up', 'down', 'left', 'right')
-    lib = build9()
+    lib = build9(a.fw)
     lines = []
 
     def p(s=''):

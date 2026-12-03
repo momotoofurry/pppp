@@ -20,3 +20,4 @@
 - [S7 recording: pending analyses](s7-recording-pending-analyses.md) — after T00_d1_S/d2_S run P1/P2 + R16 (log) + R19 (60 Hz gate); then next firmware
 - [Phase 1 assist upgrades & 4ch firmware](assist-phase1-and-4ch-2026-11-28.md) — 4ch s7_4ch (191.2 KB RAM), NaN guard, manual baseline, grip_cmds fix, 50 Hz smoother, SVD IK, /assist_world/objects
 - [s7_4ch_r20 firmware PC-verified](s7-recording-pending-analyses.md) — T00_d1_S/d2_S passed P1/P2+R16+R19+R20; s7_4ch_r20 (50-D Log40D+TS10) 100.000% C/Py agree (13775/13775), 98.15% probe, 0.94/min rest, STM32 Flash 34.05 KB / RAM 305.87 KB
+- [s7_4ch_r20 on-board STM32 verified](s7-recording-pending-analyses.md) — flashed to NUCLEO-H753ZI (2026-12-03, s7f backed up); 2 kHz replay 100.000% (1000/1000 win, 57/57 cmds), E2E 5.95 ms (P99 6.76 ms), 450-win AIRM+OAS fit 378.88 ms; closed-loop crowded 100.0% (800/800), wrong-dir d1 -3.14 / d2 -0.66 pts

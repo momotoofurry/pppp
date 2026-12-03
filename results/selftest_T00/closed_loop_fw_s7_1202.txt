@@ -1,0 +1,14 @@
+closed loop with rt_lda.c (S7, gate 0.5, k 5, stop k 2) and hindsight range labels (dirs); 5 sessions x 40 trials; first half pool A, second half pool B (held out); grip commands True; goal prior off; scene crowded (6 objects, 6 shelves); lock dwell none; lock rule intent; assist level 0.0
+  donning  labels  half   success   time median s   wrong locks/trial   wrong-direction steps   ranges/trial   windows added/trial   label error (vs intent)
+  d1       off     A      97.0 %     55.5           0.94                 9.5 %                 0.00             0.0                2.7 %   grips ok 1.98 refused 1.85/trial   wrong locks: object 0.07, shelf 0.87 (full 0.00); in wrong lock 2.3 s/trial
+  d1       off     B      99.0 %     50.1           1.93                11.1 %                 0.00             0.0                6.3 %   grips ok 1.99 refused 0.04/trial   wrong locks: object 0.18, shelf 1.75 (full 0.00); in wrong lock 2.0 s/trial
+  d1       on      A      98.0 %     44.8           0.65                11.0 %                 6.30           117.4                3.0 %   grips ok 1.98 refused 0.16/trial   wrong locks: object 0.07, shelf 0.58 (full 0.00); in wrong lock 0.8 s/trial
+  d1       on      B     100.0 %     47.6           0.51                12.3 %                 6.54           113.0                7.1 %   grips ok 2.00 refused 0.44/trial   wrong locks: object 0.25, shelf 0.26 (full 0.00); in wrong lock 0.5 s/trial
+  d2       off     A     100.0 %     48.2           0.43                12.6 %                 0.00             0.0                2.8 %   grips ok 2.00 refused 0.00/trial   wrong locks: object 0.07, shelf 0.36 (full 0.00); in wrong lock 0.4 s/trial
+  d2       off     B     100.0 %     46.2           0.52                11.4 %                 0.00             0.0                3.0 %   grips ok 2.00 refused 1.18/trial   wrong locks: object 0.38, shelf 0.14 (full 0.00); in wrong lock 0.5 s/trial
+  d2       on      A     100.0 %     43.9           0.17                11.5 %                 7.00           124.5                3.5 %   grips ok 2.00 refused 0.01/trial   wrong locks: object 0.04, shelf 0.13 (full 0.00); in wrong lock 0.2 s/trial
+  d2       on      B     100.0 %     44.0           0.59                11.3 %                 6.42           115.9                3.7 %   grips ok 2.00 refused 0.02/trial   wrong locks: object 0.40, shelf 0.19 (full 0.00); in wrong lock 0.5 s/trial
+
+pool B (held out), labels on - off, mean over sessions (paired by seed):
+  d1: success +1.0 points, wrong-direction steps +1.22 points, time median -1.9 s (sessions 5)
+  d2: success +0.0 points, wrong-direction steps -0.16 points, time median -2.9 s (sessions 5)
