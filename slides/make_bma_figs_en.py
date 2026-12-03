@@ -8,8 +8,16 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+from matplotlib import font_manager as fm
 
-plt.rcParams['font.sans-serif'] = ['DejaVu Sans', 'Arial']
+FONT_DIR = os.environ.get('WINFONTS', '/winfonts')
+for fname in ['times.ttf', 'timesbd.ttf', 'timesi.ttf', 'timesbi.ttf']:
+    fpath = os.path.join(FONT_DIR, fname)
+    if os.path.exists(fpath):
+        fm.fontManager.addfont(fpath)
+
+plt.rcParams['font.family'] = 'serif'
+plt.rcParams['font.serif'] = ['Times New Roman', 'DejaVu Serif']
 plt.rcParams['axes.unicode_minus'] = False
 plt.rcParams['figure.dpi'] = 300
 plt.rcParams['savefig.dpi'] = 300

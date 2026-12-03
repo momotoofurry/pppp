@@ -34,7 +34,7 @@ MUTE = '7F7F7F'
 LINE_C = 'D9D9D9'
 WHITE = 'FFFFFF'
 
-FONT = 'Arial'
+FONT = 'Times New Roman'
 
 
 def rgb(hex_s):
@@ -276,17 +276,17 @@ class BMADeckEN:
             add_text(s, sx + 0.08, 2.58, 1.99, 0.55, b, size=13.0, color=DARK, align=PP_ALIGN.CENTER)
             if i < 4:
                 add_text(s, sx + 2.15, 2.34, 0.35, 0.45, '→', size=22, bold=True, color=BLUE, align=PP_ALIGN.CENTER)
-        add_line(s, 0.60, 3.78, 12.10, color=LINE_C, pt=1.0)
-        add_text(s, 0.60, 4.02, 12.10, 0.45, 'Three Requirements for Daily Wearable Use', size=17.5, bold=True, color=BLUE_D)
+        add_line(s, 0.60, 3.62, 12.10, color=LINE_C, pt=1.0)
+        add_text(s, 0.60, 3.82, 12.10, 0.42, 'Why Decoding & Adaptation Must Run on an MCU (Not Laptop / Cloud)', size=16.5, bold=True, color=BLUE_D)
         cols = [
-            ('Wearable & On-MCU', 'Decoding and model adaptation run directly on a microcontroller without workstation GPU training.'),
-            ('Ready Upon Donning', 'Must resist electrode shift and impedance changes without lengthy daily recalibration.'),
-            ('Improves With Use', 'Continuously adapts from everyday task outcomes instead of remaining frozen after calibration.'),
+            ('Wearable Power & Form Factor', 'All-day battery operation (<0.5 W Cortex-M7 vs. 10–65 W Jetson/laptop); no bulky tether or cooling fan on a wearable armband.'),
+            ('Deterministic Real-Time Safety', 'Guaranteed ms-level latency (5.95 ms E2E, <=0.02 ms jitter) without OS scheduling stalls or wireless/cloud dropouts.'),
+            ('Privacy, Autonomy & Low Cost', 'Raw biosignals stay local on an off-the-shelf ~$10 MCU; plugs directly into prostheses or assistive arms and improves with use.'),
         ]
         for i, (ct, cb) in enumerate(cols):
             cx = 0.60 + i * 4.15
-            add_text(s, cx, 4.65, 3.85, 0.40, ct, size=16.0, bold=True, color=BLUE)
-            add_text(s, cx, 5.12, 3.85, 1.30, cb, size=13.5, color=DARK, line_sp=1.32)
+            add_text(s, cx, 4.38, 3.85, 0.40, ct, size=15.0, bold=True, color=BLUE)
+            add_text(s, cx, 4.86, 3.85, 1.65, cb, size=13.2, color=DARK, line_sp=1.30)
 
     def s03_problem(self):
         s = self.content_slide('Problem: Accuracy Drops Sharply Across Re-Donnings', 'Motivation')
@@ -596,18 +596,18 @@ class BMADeckEN:
                  size=12.8, color=DARK)
 
     def s17_mcu_resources(self):
-        s = self.content_slide('STM32H753 Native 4-Channel Resources & Timing Reference', 'Embedded Implementation')
+        s = self.content_slide('STM32H753 Native 4-Channel Resources & On-Board Timing', 'Embedded Implementation')
         add_img_fit(s, self.fig('fig_mcu_resources.png'), 0.55, 1.42, 12.20, 3.65)
 
-        headers = ['Resource / Metric', 'STM32H753 Capacity / Ref.', '4-ch Base (40-D)', '4-ch Log + Riemann (50-D)']
+        headers = ['Resource / Metric', 'STM32H753 Capacity / Ref.', '4-ch Base (40-D)', '4-ch Log + Riemann (50-D, On-Board)']
         rows = [
             ['Flash Footprint', '2,048 KB (2 MB)', '25.80 KB (1.26 %)', '34.05 KB (1.66 %)'],
             ['Static AXI RAM', '512 KB', '191.15 KB (37.33 %, 256 win)', '305.87 KB (59.74 %, 600 win)'],
-            ['DTCMRAM / Task Stack', '128 KB / 2 KB per task', 'DTCM 1.50 KB (1.17 %)', 'DTCM 1.50 KB · rx 480 B / learn 540 B'],
-            ['On-Board Timing (8-ch ref.)', 'Compact MLP: 140.9 us / 1,053 ms', 'LDA: 15.2 us / 9.2 ms', 'E2E 6.70 ms (8-ch ref); 50-D pending flash'],
+            ['DTCMRAM / Stack', '128 KB / 2 KB per task', 'DTCM 1.50 KB (1.17 %)', 'DTCM 1.50 KB · peak stack 1,884 B'],
+            ['Measured On-Board Timing', 'Compact MLP: 140.9 us / 1,053 ms', 'LDA 8-ch ref: 15.2 us / 9.2 ms', '50-D E2E 5.95 ms (P99 6.76 ms); 450-win fit 378.9 ms'],
         ]
         add_table(s, 0.55, 5.16, 12.20, 1.68, headers, rows,
-                  col_widths=[2.65, 2.70, 3.05, 3.80], font_size=10.2)
+                  col_widths=[2.55, 2.65, 2.85, 4.15], font_size=10.2)
 
     def s18_res_grabmyo_r20(self):
         s = self.content_slide('Result (I): 4x4 Riemann TS Reaches 91.4% Across 43 Subjects', 'Results')
@@ -652,11 +652,11 @@ class BMADeckEN:
                   col_widths=[2.65, 2.25, 6.20, 1.00], font_size=11.0, center_cols=(3,))
 
     def s22_res_new_fw_50d(self):
-        s = self.content_slide('Result (V): 50-D C Firmware Matches Python 100% (98.15% Acc)', 'Results')
+        s = self.content_slide('Result (V): 50-D Firmware Verified 100% On-Board STM32H753', 'Results')
         add_img_fit(s, self.fig('fig_s7_1202.png'), 0.60, 1.42, 12.10, 4.50)
-        add_text(s, 0.60, 6.08, 12.10, 0.62,
-                 'PC replay of the identical C firmware on both unframed recordings: 100.000% window-by-window C/Python agreement across 13,775 windows; 98.15% probe accuracy (100% on Donning 2), 0.94 rest false cmds/min. Not yet flashed to MCU.',
-                 size=12.8, color=DARK, line_sp=1.24)
+        add_text(s, 0.60, 6.08, 12.10, 0.65,
+                 'PC replay: 100.000% C/Python match across 13,775 windows (98.15% probe acc., 0.94 rest/min). On-board STM32H753 2 kHz replay: 100.000% match (1,000/1,000 win, 57/57 cmds, 0 CRC/lost), E2E 5.95 ms (P99 6.76 ms), 450-win AIRM+OAS fit 378.88 ms.',
+                 size=12.4, color=DARK, line_sp=1.22)
 
     def s23_res_closed_loop(self):
         s = self.content_slide('Result (VI): Closed-Loop Learning Cuts Wrong Steps by 12.63 pts', 'Results')
@@ -688,7 +688,7 @@ class BMADeckEN:
         add_text(s, 6.90, 1.68, 5.80, 0.42, 'Current Limitations', size=16.5, bold=True, color=GREY)
         add_bullets(s, 6.90, 2.25, 5.80, 4.30, [
             ('Single Subject & Same-Day Re-Donning: ', 'Unframed self-test is n=1 same-day (25 min gap); multi-day overnight and multi-participant trials await IRB approval.'),
-            ('50-D On-Board Timing Pending: ', '50-D firmware is PC bit-exact verified and ARM-compiled (305.87 KB RAM), but actual MCU us/ms timings require flashing tomorrow.'),
+            ('Stack Headroom & Calibration Scope: ', 'On-board peak stack reached 1,884 / 2,048 B during 4x4 AIRM fit (safe, zero overflow; will widen learn_task stack to 4 KB before real-arm runs).'),
             ('Simulation & Relay Scope: ', 'Closed-loop arm validation is currently in Gazebo (real Kinova next); raw sEMG is relayed via PC to STM32 UART.'),
         ], size=13.0, sp_after=11)
 
@@ -697,8 +697,8 @@ class BMADeckEN:
         concs = [
             ('1. Geometric Alignment Works', 'Log-40D + 4x4 Riemann TS reaches 91.41% cross-day on GrabMyo (43/43 zero-shot wins) and 94.29% accumulated on unframed re-donning.'),
             ('2. Hindsight Labels Work', '+5.30 pts on GrabMyo (near oracle +5.50); cuts closed-loop wrong-direction steps from 19.6% to 6.9% with only 0.5–0.7% label error.'),
-            ('3. On-MCU Learning Is Practical', '114.5x faster update than compact MLP, <= 0.02 ms preemption jitter; native 4-ch 50-D firmware fits in 34.05 KB Flash & 305.87 KB RAM.'),
-            ('4. Shared Autonomy Is Safe', '99.8% success, 0% collisions, 9x lower mode-switch burden (1.1% vs. 9.9%); full real-robot safety stack verified.'),
+            ('3. On-MCU Learning Is Proven', 'STM32H753 50-D firmware runs at 5.95 ms E2E (P99 6.76 ms), 378.9 ms full AIRM+OAS fit, 100.000% on-board match, 34.05 KB Flash & 305.87 KB RAM.'),
+            ('4. Shared Autonomy Is Safe', '50-D crowded closed-loop achieves 100.0% success (800/800), 0% collisions, 9x lower mode-switch burden (1.1% vs. 9.9%); full safety stack verified.'),
         ]
         for idx, (ct, cb) in enumerate(concs):
             y = 1.48 + idx * 0.88
@@ -708,8 +708,8 @@ class BMADeckEN:
 
         add_text(s, 0.60, 5.15, 12.10, 0.38, 'Immediate Roadmap', size=15.0, bold=True, color=BLUE)
         nexts = [
-            ('Step 1 (Tomorrow)', 'Backup frozen firmware, flash 4-ch 50-D firmware to STM32H753, verify 2 kHz replay & measure on-board us/ms latency.'),
-            ('Step 2 (Next)', 'Real-time STM32 + Gazebo -> Physical Kinova Gen3 closed-loop pick-and-place (target >=80% success, +2 pts label gain).'),
+            ('Step 1 (Immediate)', 'Widen learn_task stack to 4 KB, integrate wrist RGB-D AprilTag -> /assist_world/objects, and run live STM32 + Gazebo rehearsal.'),
+            ('Step 2 (Next)', 'Physical Kinova Gen3 closed-loop pick-and-place with live STM32H753 (target >=80% success, +2 pts hindsight label gain).'),
             ('Step 3 (Post-IRB)', 'Multi-participant overnight cross-day study with physical Kinova Gen3 and NASA-TLX workload evaluation.'),
         ]
         for i, (st, sb) in enumerate(nexts):
