@@ -98,17 +98,18 @@ NS_SP = (
     '<a:t>{txt}</a:t></a:r></a:p></p:txBody></p:sp>'
 )
 
-src = sys.argv[1]
-out = sys.argv[2]
-prs = Presentation(src)
-assert len(prs.slides) == len(NOTES), f"Expected {len(NOTES)} slides, got {len(prs.slides)}"
-for idx, (slide, note) in enumerate(zip(prs.slides, NOTES), 1):
-    ns = slide.notes_slide
-    tf = ns.notes_text_frame
-    if tf is None:
-        sp = etree.fromstring(NS_SP.format(txt=escape(note)))
-        ns.shapes._spTree.append(sp)
-    else:
-        tf.text = note
-prs.save(out)
-print(f"INJECTED {len(NOTES)} ZH SPEAKER NOTES -> {out}")
+if __name__ == '__main__':
+    src = sys.argv[1]
+    out = sys.argv[2]
+    prs = Presentation(src)
+    assert len(prs.slides) == len(NOTES), f"Expected {len(NOTES)} slides, got {len(prs.slides)}"
+    for idx, (slide, note) in enumerate(zip(prs.slides, NOTES), 1):
+        ns = slide.notes_slide
+        tf = ns.notes_text_frame
+        if tf is None:
+            sp = etree.fromstring(NS_SP.format(txt=escape(note)))
+            ns.shapes._spTree.append(sp)
+        else:
+            tf.text = note
+    prs.save(out)
+    print(f"INJECTED {len(NOTES)} ZH SPEAKER NOTES -> {out}")
