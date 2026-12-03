@@ -37,7 +37,7 @@
 #include "task.h"
 
 #define RX_STACK_WORDS 512u                 /* 2 KB: 488 B used in the 35.36 replay (8 KB stacks) */
-#define LEARN_STACK_WORDS 512u              /* 2 KB: 524 B used */
+#define LEARN_STACK_WORDS 1024u              /* 2 KB: 524 B used */
 #define IDLE_STACK_WORDS configMINIMAL_STACK_SIZE
 #define RX_PRIO 3
 #define LEARN_PRIO 1

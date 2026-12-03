@@ -758,7 +758,7 @@ def main():
                     tevent(k, 'reset_done', tid)
                     continue
             # Optional dynamic object poses from /assist_world/objects (e.g. AprilTag node)
-            if n.world_objs is not None and len(n.world_objs) == len(sa.obj):
+            if n.world_objs is not None and len(n.world_objs) == len(sa.obj) and getattr(sa, 'mode', 1) == 1:
                 held_idx = getattr(sa, 'held', None)
                 for oi in range(len(sa.obj)):
                     if oi != held_idx:
