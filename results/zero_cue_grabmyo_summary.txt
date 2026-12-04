@@ -1,0 +1,23 @@
+GRABMyo 43-PARTICIPANT 1-MONTH REPLICATION (Day 1 -> Day 8 -> Day 29, 4ch, G7, Causal Online)
+Method                             |    Day 8 |   Day 29 |  Mean(D8,29)
+------------------------------------------------------------------------
+1. Base-40D Fixed (Day-1)          |   73.66% |   70.45% |  72.05± 9.8%
+2. R20 Causal 0-Shot (0-Cue)       |   88.63% |   87.16% |  87.89± 6.7%
+3. Naive Self-Train (0-Cue)        |   90.41% |   91.26% |  90.83± 6.3%
+4a. Hindsight No-Anchor (e=0%)     |   93.61% |   93.88% |  93.74± 4.3%
+4b. Hindsight No-Anchor (e=20%)    |   91.69% |   91.83% |  91.76± 5.0%
+4c. Hindsight No-Anchor (e=40%)    |   88.93% |   88.53% |  88.73± 6.5%
+5a. AR-RHCL Ours (0-Cue, e=0%)     |   93.23% |   93.63% |  93.43± 4.6%
+5b. AR-RHCL Ours (0-Cue, e=20%)    |   92.26% |   92.81% |  92.53± 4.9%
+5c. AR-RHCL Ours (0-Cue, e=40%)    |   90.49% |   91.47% |  90.98± 5.9%
+6. Supervised Cue1 Ref (2 cues)    |   91.88% |   91.56% |  91.72± 5.0%
+
+Paired Comparisons across 43 Participants (95% t-CI, Wilcoxon two-sided p):
+  R20 Causal 0-Shot vs Base-40D Fixed         : +15.84 [+13.51,+18.17], p=4.55e-13, 42/43
+  AR-RHCL(e=0%, 0-Cue) vs R20 0-Shot          :  +5.54 [ +4.41, +6.67], p=1.14e-12, 42/43
+  AR-RHCL(e=0%, 0-Cue) vs Supervised Cue1     :  +1.71 [ +1.06, +2.37], p=6.00e-06, 36/43
+  AR-RHCL(e=20%, 0-Cue) vs Supervised Cue1    :  +0.82 [ +0.18, +1.45], p=7.32e-03, 27/43
+  AR-RHCL(e=40%) vs No-Anchor(e=40%) [Stress] :  +2.25 [ +1.57, +2.93], p=7.31e-10, 40/43
+  AR-RHCL(e=40%) vs R20 0-Shot [No Collapse]  :  +3.09 [ +2.10, +4.08], p=4.99e-07, 38/43
+
+Elapsed: 81.7 s (43 participants x 2 later days)
