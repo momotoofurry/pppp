@@ -1,0 +1,13 @@
+4ch Raw 1D-CNN vs s7_4ch_r20 (T00_d1_S -> T00_d2_S, S7, 3 seeds)
+Method                       |  d1 cue |  d2 cue | mean cue |  acc->d2 | 0-shot->d2
+----------------------------------------------------------------------------------
+s7_4ch_r20 (AIRM+TS+OAS-LDA) |  89.21% |  93.81% |   91.51% |   94.29% |     93.02%
+1D-CNN (Raw, no adapt)       |  84.76% |  91.32% |   88.04% |      --  |     88.36%
+1D-CNN + AdaBN (unsup TTA)   |  84.76% |  91.32% |   88.04% |      --  |     87.57%
+1D-CNN + FineTune (30 ep)    |  84.76% |  91.32% |   88.04% |   92.65% |     87.57%
+1D-CNN + OAS-LDA Head (Hyb)  |  84.39% |  89.89% |   87.14% |   89.47% |     85.77%
+
+Analytic MCU Cost Comparison (1 KB = 1024 B):
+  1D-CNN (4-16-32-32-7): 11,159 params | Flash FP32=43.59 KB, INT8=10.90 KB | Act RAM=16.06 KB | 298,144 MACs/win | FT(30 ep, 480 win)=12879.8 M MACs
+  s7_4ch_r20 (50-D LDA): 357 classifier params | Total Flash=34.05 KB (measured) | 350 MACs/win (classifier) | Exact board fit (450 win AIRM+OAS)=378.88 ms, E2E=5.95 ms
+  PC FT wall-time (30 ep): 5.20 s | Total script time: 142.2 s
