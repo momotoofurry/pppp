@@ -1,0 +1,22 @@
+10x Research Benchmark: Zero-Cue Lifetime Continual sEMG on NinaPro DB6 (10 subj x 10 sessions, 4ch, 8 cls)
+Method                             | All 9 Sess | Early(2-4) | Late(8-10) | Drift(L-E)
+--------------------------------------------------------------------------------------
+1. Base-40D Fixed (Day-1)          |  34.18±12.7 |     34.06% |     34.16% |     +0.10%
+2. R20 Zero-Shot (AIRM, 0-Cue)     |  44.06±14.4 |     44.94% |     42.05% |     -2.89%
+3. Naive Self-Train (0-Cue)        |  50.24±13.2 |     49.17% |     49.48% |     +0.31%
+4a. Hindsight No-Anchor (e=0)      |  71.59± 9.6 |     68.81% |     71.97% |     +3.16%
+4b. Hindsight No-Anchor (e=20%)    |  66.56±10.1 |     64.36% |     67.19% |     +2.83%
+5a. AR-RHCL Ours (0-Cue, e=0)      |  67.98± 9.5 |     63.74% |     69.33% |     +5.59%
+5b. AR-RHCL Ours (0-Cue, e=20%)    |  65.23± 9.7 |     60.78% |     67.47% |     +6.69%
+6. Supervised Cue1 Ref (9 cues)    |  53.48±11.9 |     50.38% |     55.23% |     +4.85%
+
+Paired Comparisons across 10 Subjects (95% t-CI, Wilcoxon two-sided p):
+  R20 0-Shot vs Base-40D Fixed                :  +9.89 pts (95% CI [ +5.45, +14.32]), p=0.0020, 10/10 higher
+  AR-RHCL(e=0) vs R20 0-Shot                  : +23.92 pts (95% CI [+16.65, +31.20]), p=0.0020, 10/10 higher
+  AR-RHCL(e=0) vs Naive Self-Train            : +17.74 pts (95% CI [+11.20, +24.27]), p=0.0020, 10/10 higher
+  AR-RHCL(e=0, 0-Cue) vs Supervised Cue1      : +14.50 pts (95% CI [+10.39, +18.62]), p=0.0020, 10/10 higher
+  AR-RHCL(e=20%) vs R20 0-Shot                : +21.17 pts (95% CI [+15.12, +27.22]), p=0.0020, 10/10 higher
+  AR-RHCL(e=20%) vs Hindsight No-Anchor(e=20%):  -1.33 pts (95% CI [ -3.61,  +0.95]), p=0.3750, 5/10 higher
+  AR-RHCL(e=20%, 0-Cue) vs Supervised Cue1    : +11.75 pts (95% CI [ +8.69, +14.81]), p=0.0020, 10/10 higher
+
+Elapsed: 47.7 s (89 later re-donning sessions evaluated)
