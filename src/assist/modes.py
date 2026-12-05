@@ -97,7 +97,7 @@ def unit(v):
 
 class ModeAssist:
     def __init__(self, objects, shelves, level=0.6, zone=0.12, rule='mix', grip_cmds=False, lock_dwell='none',
-                 lock_rule='none'):
+                 lock_rule='none', ux_v2=False):
         """objects: (n, 3) object centres; shelves: (m, 3) centres of the shelf tops; rule: 'mix' | 'lead' (mode-1
         steering, see MIX_ON); grip_cmds: explicit gripper commands (35.86, see GRIPS)"""
         self.grip_cmds = grip_cmds
@@ -108,6 +108,8 @@ class ModeAssist:
         self.conf = 1.0                             # 35.94c: weight of this step's command in the goal scores
         self.speed_scale = 1.0                      # proportional speed factor (0.25..1.0, default 1.0)
         self.n_grip_ok = self.n_grip_refused = 0
+        self.ux_v2 = bool(ux_v2)
+        self.place_y = None
         self._prev_cmd = None                       # 35.86: a held Fist / HandOpen counts once
         self.shelf_prior = None                     # 35.86: prior over the shelves (None: off); objects: self.base.prior
         self.base = A.Assist(objects, mode='blend', level=level, zone=zone)   # steering assist (mode 1, empty hand)
@@ -177,6 +179,22 @@ class ModeAssist:
                 if self.spot_ok(np.array([sh[0] + dx, sh[1] + dy, sh[2] + OBJ_H / 2]), k)[0]:
                     return True
         return False
+
+    def best_spot(self, k, y_pref):
+        """UX v2: nearest valid put-down spot (x, y) on shelf k to user's y_pref, maximizing clearance."""
+        sh = self.shelves[k]
+        best = None
+        best_cost = 1e9
+        for dy in np.linspace(-(SHELF_HY - EDGE - 0.002), SHELF_HY - EDGE - 0.002, 11):
+            for dx in np.linspace(-(SHELF_HX - EDGE - 0.002), SHELF_HX - EDGE - 0.002, 5):
+                cand = np.array([sh[0] + dx, sh[1] + dy, sh[2] + OBJ_H / 2])
+                if self.spot_ok(cand, k)[0]:
+                    # Prefer closest to user's current y, gently prefer middle depth dx ~ 0
+                    cost = abs(cand[1] - y_pref) + 0.15 * abs(dx)
+                    if cost < best_cost:
+                        best_cost = cost
+                        best = cand
+        return best
 
     def shelf_probs(self):
         """35.89: P(shelf) from the carry motion (softmax of the decayed scores), full shelves excluded, x prior"""
@@ -296,6 +314,9 @@ class ModeAssist:
                     elif not self._prior_ok(self.shelf_prior, k, self.shelves, shelf=True):
                         return
                     self.m, self.phase, self.shelf = 2, 'place', k
+                    if self.ux_v2:
+                        sp = self.best_spot(k, x[1])
+                        self.place_y = float(sp[1]) if sp is not None else None
                     return
                 if True:
                     self.msg = ('高度不對：物體底部要在架面下 2 公分到架面上 10 公分之間' if not -0.02 <= bottom <= 0.10
@@ -356,14 +377,49 @@ class ModeAssist:
         self.rest_n, self.armed = 0, True
         self.msg = ''
         if self.m == 1:
+            cruise = 1.0
             if self.held is None:
                 v = self._steer(cmd, u, x)
+                if self.ux_v2 and not self.assist_off:
+                    d_min = float(np.min(np.linalg.norm(((self.obj + PRE) - x)[:, 1:], axis=1)))
+                    # Smoothly boost speed up to 1.85x in open space (>10 cm from any target), taper to 1.0x near target
+                    cruise = 1.0 + 0.85 * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
             else:
                 # 35.89: shelf goal scores from the carry motion (y, z), as Assist._score does for the objects
                 aim = self.shelves + np.array([0.0, 0.0, SHELF_AIM]) - x
                 aim[:, 0] = 0.0
                 self.ss = A.LAMBDA * self.ss + self.conf * np.array([u @ unit(p) for p in aim])
-                v = V_MAX * u
+                if self.ux_v2 and self.level > 0.0:
+                    # UX v2 carry_assist: non-fighting 'mix' blend toward feasible shelves' best free spot
+                    P_sh = self.shelf_probs()
+                    m_vec = np.zeros(3)
+                    d_min = 1.0
+                    for k_s, p_k in enumerate(P_sh):
+                        if p_k < 1e-3:
+                            continue
+                        sp = self.best_spot(k_s, x[1])
+                        ty = sp[1] if sp is not None else self.shelves[k_s][1]
+                        tz = self.shelves[k_s][2] + SHELF_AIM
+                        dv = np.array([0.0, ty - x[1], tz - x[2]])
+                        dn = float(np.linalg.norm(dv))
+                        d_min = min(d_min, dn)
+                        if dn > ARRIVE:
+                            m_vec += p_k * (dv / dn)
+                    mn = float(np.linalg.norm(m_vec))
+                    if mn > MIX_ON:
+                        d_h = m_vec / mn
+                        # Drop any component opposing user command u (never fights the user)
+                        if float(d_h @ u) < 0.0:
+                            d_h = d_h - float(d_h @ u) * u
+                            d_h = unit(d_h)
+                        a_sh = self.level * float(np.clip((mn - MIX_ON) / (MIX_FULL - MIX_ON), 0.0, 1.0))
+                        v = V_MAX * unit((1.0 - a_sh) * u + a_sh * d_h)
+                    else:
+                        v = V_MAX * u
+                    cruise = 1.0 + 0.85 * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
+                else:
+                    v = V_MAX * u
+            v = v * cruise
             v[0] = (self.x_travel - x[0]) / DT if abs(self.x_travel - x[0]) > 1e-4 else 0.0   # stay in the plane
             return v * slow
         # mode 2
@@ -399,6 +455,10 @@ class ModeAssist:
                 z_max = self.z_max_in(k)                           # object top 1 cm under a board above (35.67)
                 if x[2] > z_max + 0.001:
                     return np.array([0, 0, -min(V_MAX * slow, (x[2] - z_max) / DT)])  # lower first
+                if self.ux_v2 and self.place_y is not None and not self.inside(x):
+                    dy = self.place_y - x[1]
+                    if abs(dy) > 0.003:
+                        return np.array([0, np.sign(dy) * min(V_MAX * slow, abs(dy) / DT), 0])
                 lim = self.shelves[k][0] + SHELF_HX - EDGE
                 for i, o in enumerate(self.obj):
                     if i != self.held and abs(o[2] - x[2]) < OBJ_H and abs(o[1] - x[1]) < 2 * OBJ_R + GAP and o[0] > x[0]:
@@ -416,7 +476,8 @@ class ModeAssist:
             if self.at_travel(x):
                 self._to_mode1(x)
                 return np.zeros(3)
-            return np.array([-min(V_MAX * slow, (x[0] - self.x_travel) / DT), 0, 0])
+            v_ret = V_MAX * (1.5 if self.ux_v2 else 1.0) * slow
+            return np.array([-min(v_ret, (x[0] - self.x_travel) / DT), 0, 0])
         # 'free': forward stops at the front of a shelf in line (going in is for pick / place only)
         if fwd:
             k = self.shelf_of(x)
@@ -481,13 +542,15 @@ class ModeAssist:
             return np.zeros(3)
         if not self.grip_cmds and self.phase == 'pick' and self.armed and np.linalg.norm(self.obj[self.goal] - x) < GRASP_TOL:
             self.rest_n += 1
-            if self.rest_n >= CONFIRM_STEPS:
+            need_c = 5 if self.ux_v2 else CONFIRM_STEPS
+            if self.rest_n >= need_c:
                 self.held, self.phase, self.lift_from, self.rest_n, self.armed = self.goal, 'out', x[2], 0, False
                 self.goal = None
             return np.zeros(3)
         if not self.grip_cmds and self.phase == 'place' and self.armed and self.inside(x):
             self.rest_n += 1
-            if self.rest_n >= CONFIRM_STEPS:
+            need_c = 5 if self.ux_v2 else CONFIRM_STEPS
+            if self.rest_n >= need_c:
                 self.rest_n = 0
                 ok, why = self.spot_ok(x, self.shelf)
                 if ok:

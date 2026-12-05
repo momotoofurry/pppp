@@ -60,6 +60,7 @@ GRIP_CMDS = False
 LOCK_DWELL = 'none'
 LEVEL = 0.6                        # 35.99: steering assist level (0 = off), as assist_ros.py --level
 LOCK_RULE = 'none'
+UX_V2 = False
 DUMP = None                  # 35.94: per-step rows (list) when --dump-steps is given
 CONF = None                  # 35.94: (s_min, m_full) of the EMG-confidence speed, or None (off)
 CONF_INFER = None            # 35.94c: m_full of the confidence-weighted goal inference, or None (off)
@@ -280,7 +281,7 @@ def prior_vec(rng, n, target):
 
 def trial(board, player, rng, labels_on, st, prng=None):
     ma = M.ModeAssist(MS.OBJ, MS.SHELVES, rule='mix', grip_cmds=GRIP_CMDS, lock_dwell=LOCK_DWELL,
-                      lock_rule=LOCK_RULE, level=LEVEL)
+                      lock_rule=LOCK_RULE, level=LEVEL, ux_v2=UX_V2)
     lab = LB.Labeler(ma)
     t_obj = int(rng.integers(3))
     free = [k for k in range(len(MS.SHELVES))
@@ -418,6 +419,7 @@ def main():
     ap.add_argument('--out', default='/work/results/selftest_T00')
     ap.add_argument('--label-classes', default='all', choices=['all', 'dirs'])
     ap.add_argument('--tag', default='')
+    ap.add_argument('--ux-v2', action='store_true', help='Enable UX v2 (auto_spot, smart_cruise, carry_assist, smart_confirm)')
     ap.add_argument('--fw', default='s7', choices=['s7', 's7_4ch_r20'])
     ap.add_argument('--grip-cmds', action='store_true')
     ap.add_argument('--prior', type=float, default=None)
@@ -434,8 +436,9 @@ def main():
     a = ap.parse_args()
     global LOCK_DWELL
     LOCK_DWELL = a.lock_dwell
-    global LOCK_RULE
+    global LOCK_RULE, UX_V2
     LOCK_RULE = a.lock_rule
+    UX_V2 = a.ux_v2
     global LEVEL
     LEVEL = a.level
     global DUMP, CONF
