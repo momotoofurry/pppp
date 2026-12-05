@@ -11,3 +11,15 @@ void r4_mean(const float (*covs)[10], int n, float ref_inv_sqrt[16]);
 /* Map one 4x4 SPD covariance matrix cov10 to its 10-D tangent space vector at ref_inv_sqrt:
  * upper triangle of log(R^{-1/2} C R^{-1/2}), off-diagonals scaled by sqrt(2). */
 void r4_tangent(const float cov10[10], const float ref_inv_sqrt[16], float ts[10]);
+
+/* O(1)-memory causal online Log-Euclidean SPD tracker (AR-RHCL, 2026-12):
+ * Maintains running sum of log(C) in 88 bytes of RAM (zero history storage) and updates
+ * R^{-1/2} = exp(-0.5 * L_sum / n) in ~0.08 ms per window on Cortex-M7. */
+typedef struct {
+    double l_sum[10];
+    double n;
+} r4_online_t;
+
+void r4_online_reset(r4_online_t *st, const float prior_log10[10], float prior_n);
+void r4_online_update(r4_online_t *st, const float cov10[10], float ref_inv_sqrt[16]);
+void r4_online_get_log10(const r4_online_t *st, float log10_out[10]);

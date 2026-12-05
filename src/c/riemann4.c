@@ -170,3 +170,43 @@ void r4_tangent(const float cov10[10], const float ref_inv_sqrt[16], float ts[10
         ts[k] = (float)(L[i][j] * (i == j ? 1.0 : sq2));
     }
 }
+
+void r4_online_reset(r4_online_t *st, const float prior_log10[10], float prior_n)
+{
+    if (prior_log10 && prior_n > 0.0f) {
+        st->n = (double)prior_n;
+        for (int k = 0; k < 10; k++)
+            st->l_sum[k] = (double)prior_log10[k] * (double)prior_n;
+    } else {
+        st->n = 0.0;
+        for (int k = 0; k < 10; k++)
+            st->l_sum[k] = 0.0;
+    }
+}
+
+void r4_online_update(r4_online_t *st, const float cov10[10], float ref_inv_sqrt[16])
+{
+    double C[4][4], L[4][4], M[4][4], Ri[4][4];
+    unpack4(cov10, C);
+    sym_func(C, 2, L);  /* log(C) */
+    for (int k = 0; k < 10; k++)
+        st->l_sum[k] += L[U_I[k]][U_J[k]];
+    st->n += 1.0;
+    /* R_cur = exp(L_sum / n), so R_cur^{-1/2} = exp(-0.5 * L_sum / n) in one sym_func(exp)! */
+    const double scale = -0.5 / st->n;
+    for (int k = 0; k < 10; k++) {
+        int i = U_I[k], j = U_J[k];
+        M[i][j] = M[j][i] = st->l_sum[k] * scale;
+    }
+    sym_func(M, 3, Ri);  /* exp(-0.5 * L_mean) == R^{-1/2} */
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            ref_inv_sqrt[i * 4 + j] = (float)Ri[i][j];
+}
+
+void r4_online_get_log10(const r4_online_t *st, float log10_out[10])
+{
+    const double inv = (st->n > 0.0) ? (1.0 / st->n) : 0.0;
+    for (int k = 0; k < 10; k++)
+        log10_out[k] = (float)(st->l_sum[k] * inv);
+}

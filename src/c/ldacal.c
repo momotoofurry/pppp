@@ -33,11 +33,16 @@ static inline const ld_model_t *published(void)
 }
 #define LD_ALL ((1u << LD_CLASSES) - 1u)
 static uint32_t s_active = LD_ALL;
+static float s_anc_g[LD_TRI];
+static float s_anc_sum[LD_CLASSES][LD_DIM];
+static float s_anc_n[LD_CLASSES];
+static uint8_t s_has_anchor;
+static float s_anchor_w;
 
 unsigned ld_static_bytes(void)
 {
     return (unsigned)(sizeof s_g + sizeof s_sum + sizeof s_n + sizeof s_mod + sizeof s_cur + sizeof s_x +
-                      sizeof s_active);
+                      sizeof s_active + sizeof s_anc_g + sizeof s_anc_sum + sizeof s_anc_n + sizeof s_has_anchor + sizeof s_anchor_w);
 }
 
 void ld_set_active(uint32_t mask)
@@ -83,22 +88,42 @@ int ld_fit(void)
     const uint32_t nxt = 1u - s_cur;
     ld_model_t *const md = &s_mod[nxt];         /* the spare copy: nobody reads it until it is published */
     float *const s_l = md->l;
+    float lam = 0.0f;
+    if (s_has_anchor && s_anchor_w > 0.0f) {
+        float tot_cur = 0.0f, tot_anc = 0.0f;
+        for (int c = 0; c < LD_CLASSES; c++) {
+            if (!ld_is_active(c))
+                continue;
+            tot_cur += s_n[c];
+            tot_anc += s_anc_n[c];
+        }
+        if (tot_anc > 0.0f)
+            lam = s_anchor_w * (tot_cur > 1.0f ? tot_cur : 1.0f) / tot_anc;
+    }
+    float n_eff[LD_CLASSES];
     float n_all = 0.0f;
     for (int c = 0; c < LD_CLASSES; c++) {
-        if (!ld_is_active(c))
+        if (!ld_is_active(c)) {
+            n_eff[c] = 0.0f;
             continue;
-        if (!(s_n[c] > 0.0f))
+        }
+        n_eff[c] = (lam > 0.0f) ? (s_n[c] + lam * s_anc_n[c]) : s_n[c];
+        if (!(n_eff[c] > 0.0f))
             return -1;
-        n_all += s_n[c];
+        n_all += n_eff[c];
     }
     const float inv_n = 1.0f / n_all;
-    /* S = (G - sum_c s_c s_c^T / n_c) / N */
+    /* S = (G_eff - sum_c s_eff_c s_eff_c^T / n_eff_c) / N_eff */
     for (int i = 0; i < LD_DIM; i++)
         for (int j = 0; j <= i; j++) {
-            float v = s_g[TRI(i, j)];
-            for (int c = 0; c < LD_CLASSES; c++)
-                if (ld_is_active(c))
-                    v -= s_sum[c][i] * s_sum[c][j] / s_n[c];
+            float v = (lam > 0.0f) ? (s_g[TRI(i, j)] + lam * s_anc_g[TRI(i, j)]) : s_g[TRI(i, j)];
+            for (int c = 0; c < LD_CLASSES; c++) {
+                if (!ld_is_active(c))
+                    continue;
+                const float si = (lam > 0.0f) ? (s_sum[c][i] + lam * s_anc_sum[c][i]) : s_sum[c][i];
+                const float sj = (lam > 0.0f) ? (s_sum[c][j] + lam * s_anc_sum[c][j]) : s_sum[c][j];
+                v -= si * sj / n_eff[c];
+            }
             s_l[TRI(i, j)] = v * inv_n;
         }
     /* OAS shrinkage */
@@ -114,7 +139,7 @@ int ld_fit(void)
      * which can come out slightly positive and pass the Cholesky. Compare it with the total second moment. */
     float tot = 0.0f;
     for (int i = 0; i < LD_DIM; i++)
-        tot += s_g[TRI(i, i)];
+        tot += (lam > 0.0f) ? (s_g[TRI(i, i)] + lam * s_anc_g[TRI(i, i)]) : s_g[TRI(i, i)];
     if (!(mu > 1e-5f * tot * inv_n / LD_DIM))
         return -2;
     const float num = alpha + mu * mu, den = (n_all + 1.0f) * (alpha - mu * mu / LD_DIM);
@@ -147,11 +172,11 @@ int ld_fit(void)
         if (!ld_is_active(c))
             continue;                           /* scored -INFINITY by ld_scores */
         float *w = md->w[c];
-        const float inv = 1.0f / s_n[c];
+        const float inv = 1.0f / n_eff[c];
         for (int i = 0; i < LD_DIM; i++)
-            md->m[c][i] = s_sum[c][i] * inv;
+            md->m[c][i] = ((lam > 0.0f) ? (s_sum[c][i] + lam * s_anc_sum[c][i]) : s_sum[c][i]) * inv;
         for (int i = 0; i < LD_DIM; i++) {      /* L y = m */
-            float v = s_sum[c][i] * inv;
+            float v = md->m[c][i];
             for (int k = 0; k < i; k++)
                 v -= s_l[TRI(i, k)] * w[k];
             w[i] = v / s_l[TRI(i, i)];
@@ -270,4 +295,119 @@ int ld_soft_q(const int16_t *rows, int nrows, const float *prior, float beta, fl
             best = c;
     }
     return best;
+}
+
+void ld_save_anchor(void)
+{
+    memcpy(s_anc_g, s_g, sizeof s_anc_g);
+    memcpy(s_anc_sum, s_sum, sizeof s_anc_sum);
+    memcpy(s_anc_n, s_n, sizeof s_anc_n);
+    s_has_anchor = 1u;
+}
+
+void ld_set_anchor_weight(float w)
+{
+    s_anchor_w = (w > 0.0f) ? w : 0.0f;
+}
+
+void ld_add_soft_w(const int16_t *x, const float *q, float w)
+{
+    if (!(w > 0.0f))
+        return;
+    for (int i = 0; i < LD_DIM; i++)
+        s_x[i] = (float)x[i] / LD_Q;
+    float *g = s_g;
+    for (int i = 0; i < LD_DIM; i++) {
+        const float xi = s_x[i] * w;
+        for (int j = 0; j <= i; j++)
+            *g++ += xi * s_x[j];
+    }
+    for (int c = 0; c < LD_CLASSES; c++) {
+        const float qw = q[c] * w;
+        if (qw == 0.0f)
+            continue;
+        for (int i = 0; i < LD_DIM; i++)
+            s_sum[c][i] += qw * s_x[i];
+        s_n[c] += qw;
+    }
+}
+
+typedef struct {
+    uint32_t magic;
+    uint16_t version;
+    uint16_t dim;
+    uint16_t classes;
+    uint8_t has_anchor;
+    uint8_t pad;
+    uint32_t active;
+    float anchor_w;
+    float g[LD_TRI];
+    float sum[LD_CLASSES][LD_DIM];
+    float n[LD_CLASSES];
+    float anc_g[LD_TRI];
+    float anc_sum[LD_CLASSES][LD_DIM];
+    float anc_n[LD_CLASSES];
+    uint32_t crc32;
+} ld_blob_t;
+
+static uint32_t ld_crc32(const uint8_t *p, uint32_t len)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+    for (uint32_t i = 0; i < len; i++) {
+        crc ^= (uint32_t)p[i];
+        for (int b = 0; b < 8; b++)
+            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)-(int32_t)(crc & 1u));
+    }
+    return ~crc;
+}
+
+uint32_t ld_serialize_bytes(void)
+{
+    return (uint32_t)sizeof(ld_blob_t);
+}
+
+uint32_t ld_serialize(void *buf, uint32_t cap)
+{
+    if (!buf || cap < (uint32_t)sizeof(ld_blob_t))
+        return 0u;
+    ld_blob_t *b = (ld_blob_t *)buf;
+    memset(b, 0, sizeof *b);
+    b->magic = 0x4C444132u;  /* "LDA2" */
+    b->version = 1u;
+    b->dim = (uint16_t)LD_DIM;
+    b->classes = (uint16_t)LD_CLASSES;
+    b->has_anchor = s_has_anchor;
+    b->active = s_active;
+    b->anchor_w = s_anchor_w;
+    memcpy(b->g, s_g, sizeof s_g);
+    memcpy(b->sum, s_sum, sizeof s_sum);
+    memcpy(b->n, s_n, sizeof s_n);
+    memcpy(b->anc_g, s_anc_g, sizeof s_anc_g);
+    memcpy(b->anc_sum, s_anc_sum, sizeof s_anc_sum);
+    memcpy(b->anc_n, s_anc_n, sizeof s_anc_n);
+    b->crc32 = ld_crc32((const uint8_t *)b, (uint32_t)(sizeof(ld_blob_t) - sizeof(uint32_t)));
+    return (uint32_t)sizeof(ld_blob_t);
+}
+
+int ld_deserialize(const void *buf, uint32_t len)
+{
+    if (!buf || len < (uint32_t)sizeof(ld_blob_t))
+        return -1;
+    const ld_blob_t *b = (const ld_blob_t *)buf;
+    if (b->magic != 0x4C444132u || b->version != 1u ||
+        b->dim != (uint16_t)LD_DIM || b->classes != (uint16_t)LD_CLASSES)
+        return -2;
+    const uint32_t expect = ld_crc32((const uint8_t *)b, (uint32_t)(sizeof(ld_blob_t) - sizeof(uint32_t)));
+    if (expect != b->crc32)
+        return -3;
+    s_has_anchor = b->has_anchor ? 1u : 0u;
+    s_active = (b->active & LD_ALL) | (1u << (LD_CLASSES - 1));
+    s_anchor_w = (b->anchor_w > 0.0f) ? b->anchor_w : 0.0f;
+    memcpy(s_g, b->g, sizeof s_g);
+    memcpy(s_sum, b->sum, sizeof s_sum);
+    memcpy(s_n, b->n, sizeof s_n);
+    memcpy(s_anc_g, b->anc_g, sizeof s_anc_g);
+    memcpy(s_anc_sum, b->anc_sum, sizeof s_anc_sum);
+    memcpy(s_anc_n, b->anc_n, sizeof s_anc_n);
+    return ld_fit();
 }

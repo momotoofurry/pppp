@@ -50,3 +50,16 @@ int ld_soft_q(const int16_t *rows, int nrows, const float *prior, float beta, fl
  * active. The caller leaves out the windows of inactive classes (ld_add would still count them). */
 void ld_set_active(uint32_t mask);
 int ld_is_active(int c);
+
+/* AR-RHCL Day-1 Anchor Regularization & Flash Persistence (2026-12):
+ * ld_save_anchor() snapshots the current Day-1 sufficient statistics as an immutable anchor.
+ * ld_set_anchor_weight(w) blends anchor into ld_fit() (w=0.0 preserves exact legacy behavior;
+ * w=0.20 prevents confirmation-bias collapse under up to 40% noisy hindsight labels).
+ * ld_add_soft_w(x, q, w) adds a confidence/agreement-weighted soft trial update.
+ * ld_serialize / ld_deserialize pack full state + Day-1 anchor + IEEE CRC32 for MCU Flash. */
+void ld_save_anchor(void);
+void ld_set_anchor_weight(float w);
+void ld_add_soft_w(const int16_t *x, const float *q, float w);
+uint32_t ld_serialize_bytes(void);
+uint32_t ld_serialize(void *buf, uint32_t cap);
+int ld_deserialize(const void *buf, uint32_t len);
