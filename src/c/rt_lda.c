@@ -29,8 +29,16 @@ static uint8_t s_lab_y[RTL_LABEL_MAX];
 static float s_lab_act[RTL_LABEL_MAX];          /* raw MAV sum per cued window for activity gate */
 #endif
 #if FE_RIEMANN
+#ifndef RTL_ONLINE_R4
+#define RTL_ONLINE_R4 0
+#endif
+#if RTL_ONLINE_R4
+static float s_r4_lmean[10];                    /* session Log-Euclidean mean (40 B vs 18 KB s_lab_cov) */
+static const float S_R4_EYE[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+#else
 static float s_lab_cov[RTL_LABEL_MAX][10];      /* 4x4 covariance upper tri per cued window */
 static float s_r4_ref[16];                      /* session R_RA^{-1/2} (4x4 row-major) */
+#endif
 #endif
 static int s_label = -1;
 static uint8_t s_new_session = 1;
@@ -78,7 +86,11 @@ unsigned rtl_static_bytes(void)
                       sizeof s_lab_act +
 #endif
 #if FE_RIEMANN
+#if RTL_ONLINE_R4
+                      sizeof s_r4_lmean +
+#else
                       sizeof s_lab_cov + sizeof s_r4_ref +
+#endif
 #endif
                       sizeof s_mu + sizeof s_inv_sd + sizeof s_feat + sizeof s_q + sizeof s_tx_seq + sizeof s_run +
                       sizeof s_pend + sizeof s_prior + sizeof s_act + sizeof s_hist_q + sizeof s_hist_w +
@@ -259,7 +271,15 @@ static void on_window(void)
             s_lab_act[lw] = fe_last_activity();
 #endif
 #if FE_RIEMANN
+#if RTL_ONLINE_R4
+            {
+                float cov10[10];
+                fe_last_cov(cov10);
+                r4_tangent(cov10, S_R4_EYE, s_lab_x[lw] + FE_BASE_DIM);
+            }
+#else
             fe_last_cov(s_lab_cov[lw]);
+#endif
 #endif
             s_lab_y[lw] = (uint8_t)s_label;
             s_cnt.label_windows = lw + 1;
@@ -275,7 +295,13 @@ static void on_window(void)
     {
         float cov10[10];
         fe_last_cov(cov10);
+#if RTL_ONLINE_R4
+        r4_tangent(cov10, S_R4_EYE, s_feat + FE_BASE_DIM);
+        for (int k = 0; k < 10; k++)
+            s_feat[FE_BASE_DIM + k] -= s_r4_lmean[k];
+#else
         r4_tangent(cov10, s_r4_ref, s_feat + FE_BASE_DIM);
+#endif
     }
 #endif
     fe_normalize_q16(s_feat, s_mu, s_inv_sd, s_q);
@@ -602,7 +628,7 @@ void rtl_idle(void)
 #if FE_LOG_AMP
             s_lab_act[n] = s_lab_act[i];
 #endif
-#if FE_RIEMANN
+#if FE_RIEMANN && !RTL_ONLINE_R4
             memcpy(s_lab_cov[n], s_lab_cov[i], sizeof s_lab_cov[0]);
 #endif
         }
@@ -612,10 +638,22 @@ void rtl_idle(void)
     const uint32_t t0 = now();
     if (n >= RTL_LABEL_MIN) {
 #if FE_RIEMANN
+#if RTL_ONLINE_R4
+        /* Exact Log-Euclidean centering across all n cued windows (zero iterative AIRM, 40 B state) */
+        for (int k = 0; k < 10; k++) {
+            double acc = 0.0;
+            for (int i = 0; i < n; i++)
+                acc += (double)s_lab_x[i][FE_BASE_DIM + k];
+            s_r4_lmean[k] = (float)(acc / (double)n);
+            for (int i = 0; i < n; i++)
+                s_lab_x[i][FE_BASE_DIM + k] -= s_r4_lmean[k];
+        }
+#else
         /* R20: session AIRM Riemannian mean of cued 4x4 covariances -> 10-D tangent space features */
         r4_mean((const float (*)[10])s_lab_cov, n, s_r4_ref);
         for (int i = 0; i < n; i++)
             r4_tangent(s_lab_cov[i], s_r4_ref, s_lab_x[i] + FE_BASE_DIM);
+#endif
 #endif
         /* z-score of the session = mean and (population) standard deviation of its start-up windows */
         for (int j = 0; j < FE_DIM; j++) {

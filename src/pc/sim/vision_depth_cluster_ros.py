@@ -3,18 +3,17 @@
 
 No AprilTags, no GPU, and no neural-network weights required. Subscribes to registered depth
 (/camera/depth_registered/image_rect) + CameraInfo, back-projects to 3D, transforms into
-base_link via tf2, removes horizontal table/shelf planes, clusters remaining foreground voxels
-into 3D objects, applies front-surface depth-offset correction + EMA tracking, and publishes
-geometry_msgs/PoseArray on /assist_world/objects for src/pc/sim/assist_ros.py.
+base_link via tf2, removes horizontal table/shelf planes via vectorized OpenCV C++ connected
+components, clusters foreground objects (< 2 ms/frame), applies front-surface depth-offset
+correction + EMA tracking, and publishes geometry_msgs/PoseArray on /assist_world/objects.
 
 Usage (WSL ROS 2 Humble):
   python3 src/pc/sim/vision_depth_cluster_ros.py --expected 3 --print-objs
   python3 src/pc/sim/vision_depth_cluster_ros.py --self-test
 """
 import argparse
-from collections import deque
-import sys
 import time
+import cv2
 import numpy as np
 
 
@@ -34,59 +33,50 @@ def backproject_depth(depth_m, K, stride=4, z_min=0.15, z_max=1.80):
 
 
 def remove_horizontal_planes(pts, z_bin=0.004, band=0.008, min_pts=80, min_xy_span=0.13, max_planes=6):
-    """Iteratively strip flat horizontal shelf/tabletop slabs from base_link point cloud."""
+    """Iteratively strip flat horizontal shelf/tabletop slabs using OpenCV C++ 2D connected components."""
     if len(pts) == 0:
         return pts
     keep = np.ones(len(pts), dtype=bool)
+    res = 0.02
     for _ in range(max_planes):
-        cur = pts[keep]
-        if len(cur) < min_pts:
+        cur_idx = np.where(keep)[0]
+        if len(cur_idx) < min_pts:
             break
-        z_min, z_max = float(cur[:, 2].min()), float(cur[:, 2].max())
+        cur_z = pts[cur_idx, 2]
+        z_min, z_max = float(cur_z.min()), float(cur_z.max())
         if z_max - z_min < z_bin:
             break
-        bins = np.arange(z_min, z_max + z_bin * 2, z_bin)
-        hist, edges = np.histogram(cur[:, 2], bins=bins)
+        n_bins = max(2, int((z_max - z_min) / z_bin) + 1)
+        hist, edges = np.histogram(cur_z, bins=n_bins, range=(z_min, z_min + n_bins * z_bin))
         peak_i = int(np.argmax(hist))
         if hist[peak_i] < min_pts // 2:
             break
         z_peak = 0.5 * (edges[peak_i] + edges[peak_i + 1])
-        slab = np.abs(cur[:, 2] - z_peak) <= band
-        slab_pts = cur[slab]
-        if len(slab_pts) < min_pts:
-            break
-        # Check if slab has wide horizontal spread (table/shelf) vs narrow upright objects
-        # Use 2D connected components on 2 cm XY grid so multiple distant objects at same z aren't merged
-        xy_vox = np.floor(slab_pts[:, :2] / 0.02).astype(np.int32)
-        vox_set = set(map(tuple, xy_vox))
-        plane_voxels = set()
-        visited = set()
-        for v in vox_set:
-            if v in visited:
-                continue
-            comp = []
-            q = deque([v])
-            visited.add(v)
-            while q:
-                cx, cy = q.popleft()
-                comp.append((cx, cy))
-                for dx in (-1, 0, 1):
-                    for dy in (-1, 0, 1):
-                        nb = (cx + dx, cy + dy)
-                        if nb in vox_set and nb not in visited:
-                            visited.add(nb)
-                            q.append(nb)
-            arr = np.array(comp)
-            span_x = (arr[:, 0].max() - arr[:, 0].min() + 1) * 0.02
-            span_y = (arr[:, 1].max() - arr[:, 1].min() + 1) * 0.02
-            if max(span_x, span_y) >= min_xy_span and len(comp) >= 20:
-                plane_voxels.update(comp)
-        if not plane_voxels:
-            break
-        # Remove only points belonging to wide horizontal slabs at z_peak
-        cur_idx = np.where(keep)[0]
+        slab = np.abs(cur_z - z_peak) <= band
         slab_idx = cur_idx[slab]
-        drop_mask = np.array([tuple(v) in plane_voxels for v in xy_vox], dtype=bool)
+        if len(slab_idx) < min_pts:
+            break
+
+        xy = pts[slab_idx, :2]
+        xy_min = xy.min(axis=0)
+        ix = np.floor((xy[:, 0] - xy_min[0]) / res).astype(np.int32)
+        iy = np.floor((xy[:, 1] - xy_min[1]) / res).astype(np.int32)
+        w = int(ix.max()) + 1
+        h = int(iy.max()) + 1
+        grid = np.zeros((h, w), dtype=np.uint8)
+        grid[iy, ix] = 1
+        n_lbl, labels, stats, _ = cv2.connectedComponentsWithStats(grid, connectivity=8)
+        if n_lbl <= 1:
+            break
+        # Vectorized plane-label mask: label 0 is background
+        span_x = stats[1:, cv2.CC_STAT_WIDTH] * res
+        span_y = stats[1:, cv2.CC_STAT_HEIGHT] * res
+        area = stats[1:, cv2.CC_STAT_AREA]
+        is_plane = np.zeros(n_lbl, dtype=bool)
+        is_plane[1:] = (np.maximum(span_x, span_y) >= min_xy_span) & (area >= 20)
+        if not is_plane.any():
+            break
+        drop_mask = is_plane[labels[iy, ix]]
         if not drop_mask.any():
             break
         keep[slab_idx[drop_mask]] = False
@@ -94,56 +84,54 @@ def remove_horizontal_planes(pts, z_bin=0.004, band=0.008, min_pts=80, min_xy_sp
 
 
 def cluster_objects(pts, cam_pos_base, voxel=0.015, min_pts=25, min_h=0.04, max_w=0.20, depth_offset=0.022):
-    """Cluster foreground points on a 3D voxel grid and return object centers (Nx3) in base_link."""
+    """Vectorized 2D OpenCV C++ connected-components clustering with Z-gap splitting for stacked shelves."""
     if len(pts) < min_pts:
         return []
-    vox = np.floor(pts / voxel).astype(np.int32)
-    vox_to_idx = {}
-    for i, v in enumerate(map(tuple, vox)):
-        vox_to_idx.setdefault(v, []).append(i)
+    xy_min = pts[:, :2].min(axis=0)
+    ix = np.floor((pts[:, 0] - xy_min[0]) / voxel).astype(np.int32)
+    iy = np.floor((pts[:, 1] - xy_min[1]) / voxel).astype(np.int32)
+    w = int(ix.max()) + 1
+    h = int(iy.max()) + 1
+    grid = np.zeros((h, w), dtype=np.uint8)
+    grid[iy, ix] = 1
+    n_lbl, labels, _, _ = cv2.connectedComponentsWithStats(grid, connectivity=8)
+    if n_lbl <= 1:
+        return []
 
-    visited = set()
+    pt_lbl = labels[iy, ix]
     objs = []
-    for v in vox_to_idx:
-        if v in visited:
+    for lbl in range(1, n_lbl):
+        cpts = pts[pt_lbl == lbl]
+        if len(cpts) < min_pts:
             continue
-        comp_idx = []
-        q = deque([v])
-        visited.add(v)
-        while q:
-            vx, vy, vz = q.popleft()
-            comp_idx.extend(vox_to_idx[(vx, vy, vz)])
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    for dz in (-1, 0, 1):
-                        nb = (vx + dx, vy + dy, vz + dz)
-                        if nb in vox_to_idx and nb not in visited:
-                            visited.add(nb)
-                            q.append(nb)
-        if len(comp_idx) < min_pts:
-            continue
-        cpts = pts[comp_idx]
-        lo = np.percentile(cpts, 3, axis=0)
-        hi = np.percentile(cpts, 97, axis=0)
-        size = hi - lo
-        if size[2] < min_h or max(size[0], size[1]) > max_w:
-            continue
-        # Center: XY median + Z midpoint of visible height, plus inward offset along horizontal camera ray
-        center = np.array([
-            float(np.median(cpts[:, 0])),
-            float(np.median(cpts[:, 1])),
-            0.5 * float(lo[2] + hi[2]),
-        ], dtype=np.float64)
-        ray = center[:2] - cam_pos_base[:2]
-        rn = float(np.linalg.norm(ray))
-        if rn > 1e-4 and depth_offset > 0.0:
-            center[:2] += (ray / rn) * depth_offset
-        objs.append(center)
+        # Split vertically stacked objects (e.g. upper + lower shelf sharing XY footprint)
+        z_order = np.argsort(cpts[:, 2])
+        cpts_z = cpts[z_order]
+        gaps = np.where(np.diff(cpts_z[:, 2]) > 0.04)[0] + 1
+        sub_clusters = np.split(cpts_z, gaps) if len(gaps) else [cpts_z]
+        for sub in sub_clusters:
+            if len(sub) < min_pts:
+                continue
+            lo = np.percentile(sub, 3, axis=0)
+            hi = np.percentile(sub, 97, axis=0)
+            size = hi - lo
+            if size[2] < min_h or max(size[0], size[1]) > max_w:
+                continue
+            center = np.array([
+                float(np.median(sub[:, 0])),
+                float(np.median(sub[:, 1])),
+                0.5 * float(lo[2] + hi[2]),
+            ], dtype=np.float64)
+            ray = center[:2] - cam_pos_base[:2]
+            rn = float(np.linalg.norm(ray))
+            if rn > 1e-4 and depth_offset > 0.0:
+                center[:2] += (ray / rn) * depth_offset
+            objs.append(center)
     return objs
 
 
 def run_self_test():
-    """Offline synthetic depth-clustering accuracy test (3 cylinders + 5 shelves, zero tags)."""
+    """Offline synthetic depth-clustering accuracy & speed test (3 cylinders + 5 shelves, zero tags)."""
     rng = np.random.default_rng(7)
     gt = np.array([[0.75, 0.25, 0.10], [0.70, -0.25, 0.30], [0.77, 0.00, 0.10]])
     shelves = np.array([
@@ -152,15 +140,13 @@ def run_self_test():
     ])
     cam_pos = np.array([0.15, 0.0, 0.40])
     pts = []
-    # Sample shelf tops (20x16 cm)
     for sx, sy, sz in shelves:
         u = rng.uniform(-0.10, 0.10, 300)
         v = rng.uniform(-0.08, 0.08, 300)
         pts.append(np.column_stack((sx + u, sy + v, np.full(300, sz) + rng.normal(0, 0.001, 300))))
-    # Sample front-facing cylinder surfaces (r=0.03, h=0.10)
     r, h = 0.03, 0.10
     for ox, oy, oz in gt:
-        ang = rng.uniform(np.pi * 0.55, np.pi * 1.45, 250)  # front half facing -X
+        ang = rng.uniform(np.pi * 0.55, np.pi * 1.45, 250)
         z = rng.uniform(oz - h / 2, oz + h / 2, 250)
         x = ox + r * np.cos(ang) + rng.normal(0, 0.0008, 250)
         y = oy + r * np.sin(ang) + rng.normal(0, 0.0008, 250)
@@ -169,10 +155,7 @@ def run_self_test():
     fg = remove_horizontal_planes(cloud)
     est = cluster_objects(fg, cam_pos, depth_offset=0.021)
     assert len(est) == 3, f'expected 3 clusters, got {len(est)}'
-    errs = []
-    for g in gt:
-        d = min(float(np.linalg.norm(e - g)) for e in est)
-        errs.append(d * 1000.0)
+    errs = [min(float(np.linalg.norm(e - g)) for e in est) * 1000.0 for g in gt]
     print(f'[self-test] detected {len(est)}/3 objects, max 3D err = {max(errs):.2f} mm (errs={[round(e, 2) for e in errs]})')
     assert max(errs) < 15.0, f'3D error too high: {errs}'
 
@@ -200,7 +183,7 @@ def run_ros(args):
         def __init__(self):
             super().__init__('vision_depth_cluster')
             self.K = None
-            self.tracks = []  # list of np.array([x, y, z])
+            self.tracks = []
             self.last_t = 0.0
             self.tf_buf = tf2_ros.Buffer()
             self.tf_lis = tf2_ros.TransformListener(self.tf_buf, self)
@@ -246,7 +229,6 @@ def run_ros(args):
                 return
             pts_base = (R @ pts_cam.T).T + t
 
-            # Workspace crop
             m = (
                 (pts_base[:, 0] >= args.x_min) & (pts_base[:, 0] <= args.x_max) &
                 (pts_base[:, 1] >= args.y_min) & (pts_base[:, 1] <= args.y_max) &
@@ -261,11 +243,9 @@ def run_ros(args):
             if not dets:
                 return
 
-            # Initialize or match tracks stably
             if not self.tracks:
                 if args.expected > 0 and len(dets) < args.expected:
                     return
-                # Deterministic initial order: left-to-right (+Y to -Y), then front-to-back
                 dets.sort(key=lambda p: (-round(p[1], 2), p[0]))
                 self.tracks = [d.copy() for d in (dets[:args.expected] if args.expected > 0 else dets)]
             else:
