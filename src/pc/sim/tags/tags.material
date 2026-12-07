@@ -1,0 +1,47 @@
+material AprilTag/Tag0
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      texture_unit
+      {
+        texture tag_0.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material AprilTag/Tag1
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      texture_unit
+      {
+        texture tag_1.png
+        filtering trilinear
+      }
+    }
+  }
+}
+
+material AprilTag/Tag2
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      texture_unit
+      {
+        texture tag_2.png
+        filtering trilinear
+      }
+    }
+  }
+}
