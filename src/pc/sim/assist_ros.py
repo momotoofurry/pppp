@@ -540,6 +540,8 @@ def main():
                     help='m: measured vs commanded tool point; over it for 5 steps -> hold until a relax (35.92)')
     ap.add_argument('--limit', type=float, default=None, help='s (default: demo 60, keys 300)')
     ap.add_argument('--scene', default='3obj', help='35.101: 3obj | crowded | crowded12 | <layout>.json (scenes.py)')
+    ap.add_argument('--ux-v3', action='store_true', help='Enable smooth AI-assisted mode switching (predictive glide-in, auto-retract, velocity slew)')
+    ap.add_argument('--dual-rate', action='store_true', help='Enable dual-rate LLM conflict override + sEMG uncertainty coupling (implies --ux-v3)')
     ap.add_argument('--control', default='assist', choices=['assist', 'manual'],
                     help='assist = ModeAssist (default); manual = ManualControl baseline (E switches mode)')
     ap.add_argument('--grip-open-pos', type=float, default=0.0,
@@ -655,7 +657,7 @@ def main():
         def make_sa():                              # 35.101: a fresh assist (objects back at the start) per trial
             return M.ModeAssist(OBJECTS.copy(), SHELVES, level=a.level, zone=(a.zone if a.zone > 0 else None),
                                 rule=a.rule, grip_cmds=(a.grip == 'gripper'),
-                                lock_rule=a.lock_rule)
+                                lock_rule=a.lock_rule, ux_v3=(a.ux_v3 or a.dual_rate), dual_rate=a.dual_rate)
         sa = make_sa()
     else:
         sa = A.Assist(OBJECTS, mode=a.assist, level=a.level, keep=(a.mode == 'keys'), shelves=SHELVES,

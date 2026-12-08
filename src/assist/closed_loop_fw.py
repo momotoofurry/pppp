@@ -61,6 +61,8 @@ LOCK_DWELL = 'none'
 LEVEL = 0.6                        # 35.99: steering assist level (0 = off), as assist_ros.py --level
 LOCK_RULE = 'none'
 UX_V2 = False
+UX_V3 = False
+DUAL_RATE = False
 DUMP = None                  # 35.94: per-step rows (list) when --dump-steps is given
 CONF = None                  # 35.94: (s_min, m_full) of the EMG-confidence speed, or None (off)
 CONF_INFER = None            # 35.94c: m_full of the confidence-weighted goal inference, or None (off)
@@ -74,11 +76,13 @@ FPP = 20
 
 def build9(fw='s7'):
     import subprocess
-    if fw == 's7_4ch_r20':
-        lib_path = '/work/build/c/librtl9_4ch_r20.so'
+    if fw in ('s7_4ch_r20', 's7_4ch_r4'):
+        lib_path = f'/work/build/c/librtl9_{fw[3:]}.so'
         src = [os.path.join(R.CSRC, f) for f in R.SRC + ['riemann4.c']]
         flags = ['-DFE_CH=4', '-DFE_LOG_AMP=1', '-DFE_RIEMANN=1', '-DLD_DIM=50',
                  '-DRTL_HIST=600', '-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DRTL_LABEL_MAX=810']
+        if fw == 's7_4ch_r4':
+            flags.append('-DRTL_ONLINE_R4=1')
     else:
         lib_path = '/work/build/c/librtl9.so'
         src = [os.path.join(R.CSRC, f) for f in R.SRC]
@@ -281,7 +285,7 @@ def prior_vec(rng, n, target):
 
 def trial(board, player, rng, labels_on, st, prng=None):
     ma = M.ModeAssist(MS.OBJ, MS.SHELVES, rule='mix', grip_cmds=GRIP_CMDS, lock_dwell=LOCK_DWELL,
-                      lock_rule=LOCK_RULE, level=LEVEL, ux_v2=UX_V2)
+                      lock_rule=LOCK_RULE, level=LEVEL, ux_v2=UX_V2, ux_v3=UX_V3, dual_rate=DUAL_RATE)
     lab = LB.Labeler(ma)
     t_obj = int(rng.integers(3))
     free = [k for k in range(len(MS.SHELVES))
@@ -420,7 +424,9 @@ def main():
     ap.add_argument('--label-classes', default='all', choices=['all', 'dirs'])
     ap.add_argument('--tag', default='')
     ap.add_argument('--ux-v2', action='store_true', help='Enable UX v2 (auto_spot, smart_cruise, carry_assist, smart_confirm)')
-    ap.add_argument('--fw', default='s7', choices=['s7', 's7_4ch_r20'])
+    ap.add_argument('--ux-v3', action='store_true', help='Enable UX v3 (smooth AI mode switching: predictive glide-in, auto-retract, velocity slew)')
+    ap.add_argument('--dual-rate', action='store_true', help='Enable dual-rate C2 (conflict-driven LLM prior override + uncertainty-aware blending)')
+    ap.add_argument('--fw', default='s7', choices=['s7', 's7_4ch_r20', 's7_4ch_r4'])
     ap.add_argument('--grip-cmds', action='store_true')
     ap.add_argument('--prior', type=float, default=None)
     ap.add_argument('--prior-mass', type=float, default=0.8)
@@ -436,9 +442,11 @@ def main():
     a = ap.parse_args()
     global LOCK_DWELL
     LOCK_DWELL = a.lock_dwell
-    global LOCK_RULE, UX_V2
+    global LOCK_RULE, UX_V2, UX_V3, DUAL_RATE
     LOCK_RULE = a.lock_rule
     UX_V2 = a.ux_v2
+    UX_V3 = a.ux_v3 or a.dual_rate
+    DUAL_RATE = a.dual_rate
     global LEVEL
     LEVEL = a.level
     global DUMP, CONF

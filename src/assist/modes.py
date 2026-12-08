@@ -75,6 +75,25 @@ NEAR_LOCK = 0.10
 SHELF_AIM = OBJ_H / 2 + 0.04
 ARRIVE = 0.02
 MISMATCH_STEPS, MISMATCH_COS = 10, -0.2
+# Dual-rate semantic-neuromotor shared autonomy (C2: LLM conflict override + uncertainty-aware blending)
+PRIOR_DECAY_RATE = 0.48             # confidence-gated semantic trust decay per conflicting step
+PRIOR_RECOVER_RATE = 0.10           # mild trust recovery when agreeing before override latch
+PRIOR_OVERRIDE_THR = 0.25           # tau <= this latches semantic prior as overridden (uniform)
+CONF_GLIDE_MIN = 0.55               # min frontend sEMG confidence to permit ux_v3 predictive glide-in
+
+
+def temper_prior(prior, tau):
+    """Exact log-prior tempering: tau=1 -> raw semantic prior; tau<=PRIOR_OVERRIDE_THR -> None (uniform/overridden)."""
+    if prior is None:
+        return None
+    p = np.asarray(prior, dtype=float).reshape(-1)
+    if len(p) == 0 or not np.isfinite(p).all() or p.sum() <= 0:
+        return None
+    if tau <= PRIOR_OVERRIDE_THR:
+        return None
+    p = np.clip(p / p.sum(), 1e-6, 1.0)
+    e = np.power(p, float(np.clip(tau, 0.0, 1.0)))
+    return e / e.sum()
 
 
 def conf_scale(own, margin_x100, s_min=0.4, m_full=10.0, other=False):
@@ -97,9 +116,10 @@ def unit(v):
 
 class ModeAssist:
     def __init__(self, objects, shelves, level=0.6, zone=0.12, rule='mix', grip_cmds=False, lock_dwell='none',
-                 lock_rule='none', ux_v2=False):
+                 lock_rule='none', ux_v2=False, ux_v3=False, dual_rate=False):
         """objects: (n, 3) object centres; shelves: (m, 3) centres of the shelf tops; rule: 'mix' | 'lead' (mode-1
-        steering, see MIX_ON); grip_cmds: explicit gripper commands (35.86, see GRIPS)"""
+        steering, see MIX_ON); grip_cmds: explicit gripper commands (35.86, see GRIPS);
+        dual_rate: enable conflict-driven LLM prior override + frontend sEMG uncertainty coupling (C2)."""
         self.grip_cmds = grip_cmds
         self.lock_dwell = lock_dwell                # 35.88: 'none' | 'context' | 'place' | 'all'
         self.lock_rule = lock_rule                  # 35.89: 'none' | 'room' | 'intent' (shelves while carrying)
@@ -108,8 +128,28 @@ class ModeAssist:
         self.conf = 1.0                             # 35.94c: weight of this step's command in the goal scores
         self.speed_scale = 1.0                      # proportional speed factor (0.25..1.0, default 1.0)
         self.n_grip_ok = self.n_grip_refused = 0
-        self.ux_v2 = bool(ux_v2)
+        self.dual_rate = bool(dual_rate)
+        self.ux_v3 = bool(ux_v3)
+        self.ux_v2 = bool(ux_v2) or self.ux_v3
+        self.prior_tau_obj = 1.0                    # live semantic trust in object LLM prior [0..1]
+        self.prior_tau_shelf = 1.0                  # live semantic trust in shelf LLM prior [0..1]
+        self.prior_overridden_obj = False
+        self.prior_overridden_shelf = False
+        self._conflict_start_obj = None
+        self._conflict_start_shelf = None
+        self.override_latency_obj = None            # steps (0.1 s) from first conflict to override latch
+        self.override_latency_shelf = None
+        self.n_override_obj = 0
+        self.n_override_shelf = 0
+        self._step_i = 0
+        self._last_obj_prior_ref = None
+        self._last_shelf_prior_ref = None
         self.place_y = None
+        self._v_prev = np.zeros(3)
+        self._blend_n = 0
+        self._auto_switched = False
+        self._glide_cmd = None                      # command held at the instant ux_v3 auto-glided into Mode 2
+        self._glide_grace = 0                       # steps remaining to ignore stale carried-over _glide_cmd
         self._prev_cmd = None                       # 35.86: a held Fist / HandOpen counts once
         self.shelf_prior = None                     # 35.86: prior over the shelves (None: off); objects: self.base.prior
         self.base = A.Assist(objects, mode='blend', level=level, zone=zone)   # steering assist (mode 1, empty hand)
@@ -185,8 +225,8 @@ class ModeAssist:
         sh = self.shelves[k]
         best = None
         best_cost = 1e9
-        for dy in np.linspace(-(SHELF_HY - EDGE - 0.002), SHELF_HY - EDGE - 0.002, 11):
-            for dx in np.linspace(-(SHELF_HX - EDGE - 0.002), SHELF_HX - EDGE - 0.002, 5):
+        for dy in np.linspace(-(SHELF_HY - EDGE - 0.006), SHELF_HY - EDGE - 0.006, 11):
+            for dx in np.linspace(-(SHELF_HX - EDGE - 0.006), SHELF_HX - EDGE - 0.006, 5):
                 cand = np.array([sh[0] + dx, sh[1] + dy, sh[2] + OBJ_H / 2])
                 if self.spot_ok(cand, k)[0]:
                     # Prefer closest to user's current y, gently prefer middle depth dx ~ 0
@@ -196,12 +236,142 @@ class ModeAssist:
                         best = cand
         return best
 
+    def _sync_priors(self):
+        """Detect newly assigned raw object/shelf priors (direct attribute set or set_prior) and reset semantic trust."""
+        po = getattr(self.base, 'prior', None)
+        if po is not self._last_obj_prior_ref:
+            self._last_obj_prior_ref = po
+            self.prior_tau_obj = 1.0
+            self.prior_overridden_obj = False
+            self._conflict_start_obj = None
+            self.override_latency_obj = None
+        ps = self.shelf_prior
+        if ps is not self._last_shelf_prior_ref:
+            self._last_shelf_prior_ref = ps
+            self.prior_tau_shelf = 1.0
+            self.prior_overridden_shelf = False
+            self._conflict_start_shelf = None
+            self.override_latency_shelf = None
+
+    def set_prior(self, obj=None, shelf=None):
+        """Set fresh semantic priors from the slow LLM loop and restore semantic trust."""
+        if obj is not None:
+            self.base.prior = np.asarray(obj, dtype=float)
+            self._last_obj_prior_ref = self.base.prior
+            self.prior_tau_obj = 1.0
+            self.prior_overridden_obj = False
+            self._conflict_start_obj = None
+            self.override_latency_obj = None
+        if shelf is not None:
+            self.shelf_prior = np.asarray(shelf, dtype=float)
+            self._last_shelf_prior_ref = self.shelf_prior
+            self.prior_tau_shelf = 1.0
+            self.prior_overridden_shelf = False
+            self._conflict_start_shelf = None
+            self.override_latency_shelf = None
+
+    def _eff_obj_prior(self):
+        self._sync_priors()
+        raw = getattr(self.base, 'prior', None)
+        if not self.dual_rate:
+            return raw
+        return temper_prior(raw, self.prior_tau_obj)
+
+    def _eff_shelf_prior(self):
+        self._sync_priors()
+        raw = self.shelf_prior
+        if not self.dual_rate:
+            return raw
+        return temper_prior(raw, self.prior_tau_shelf)
+
+    def _semantic_top_set(self, raw, valid_idx):
+        """Indices of candidates in the semantic prior's top support (>= 50% of max valid prior)."""
+        if raw is None or len(valid_idx) < 2:
+            return []
+        p = np.asarray(raw, dtype=float).reshape(-1)
+        if len(p) <= max(valid_idx) or not np.isfinite(p[valid_idx]).all():
+            return []
+        pv = p[valid_idx]
+        s = float(pv.sum())
+        if s <= 0:
+            return []
+        pv = pv / s
+        mx = float(pv.max())
+        if mx <= (1.0 / len(valid_idx)) + 0.05:
+            return []
+        sem = [int(valid_idx[i]) for i, val in enumerate(pv) if val >= 0.5 * mx]
+        return sem if 0 < len(sem) < len(valid_idx) else []
+
+    def _update_prior_trust(self, kind, u, x):
+        """Confidence-gated semantic trust decay when fast sEMG conflicts with the slow LLM prior."""
+        if not self.dual_rate:
+            return
+        self._sync_priors()
+        if kind == 'obj':
+            raw = getattr(self.base, 'prior', None)
+            if raw is None or self.prior_overridden_obj:
+                return
+            valid = [g for g in range(len(self.obj)) if not self._on_hold(g)]
+            targets = self.obj + PRE
+            tau = self.prior_tau_obj
+            start = self._conflict_start_obj
+        else:
+            raw = self.shelf_prior
+            if raw is None or self.prior_overridden_shelf:
+                return
+            valid = [k for k in range(len(self.shelves)) if self.has_room(k)]
+            targets = self.shelves + np.array([0.0, 0.0, SHELF_AIM])
+            tau = self.prior_tau_shelf
+            start = self._conflict_start_shelf
+        sem = self._semantic_top_set(raw, valid)
+        if not sem:
+            return
+        alt = [i for i in valid if i not in sem]
+        dv = targets[:, 1:] - x[1:]
+        dn = np.linalg.norm(dv, axis=1)
+        dots = {i: float(u[1:] @ (dv[i] / max(float(dn[i]), ARRIVE))) for i in valid}
+        rho_sem = max(dots[i] for i in sem)
+        rho_alt = max(dots[i] for i in alt)
+        # Avoid false decay when already aligned on top of a semantic candidate unless pushing directly away
+        if min(float(dn[i]) for i in sem) < 0.035 and rho_sem >= -0.2:
+            return
+        c = float(np.clip(self.conf, 0.0, 1.0))
+        conflict = (rho_sem < -0.15) or (rho_alt - rho_sem > 0.35 and rho_sem < 0.45)
+        if conflict:
+            if start is None:
+                start = self._step_i
+            psi = float(np.clip(max(0.35 - rho_sem, rho_alt - rho_sem), 0.0, 1.25))
+            tau = max(0.0, tau - PRIOR_DECAY_RATE * c * psi)
+            if tau <= PRIOR_OVERRIDE_THR:
+                tau = 0.0
+                lat = self._step_i - start + 1
+                if kind == 'obj':
+                    self.prior_tau_obj, self.prior_overridden_obj = 0.0, True
+                    self._conflict_start_obj, self.override_latency_obj = start, lat
+                    self.n_override_obj += 1
+                    for g in sem:
+                        self.base.s[g] = min(self.base.s[g], 0.0)
+                else:
+                    self.prior_tau_shelf, self.prior_overridden_shelf = 0.0, True
+                    self._conflict_start_shelf, self.override_latency_shelf = start, lat
+                    self.n_override_shelf += 1
+                    for k in sem:
+                        self.ss[k] = min(self.ss[k], 0.0)
+                return
+        elif rho_sem > 0.60 and c >= 0.50:
+            tau = min(1.0, tau + PRIOR_RECOVER_RATE * c)
+        if kind == 'obj':
+            self.prior_tau_obj, self._conflict_start_obj = tau, start
+        else:
+            self.prior_tau_shelf, self._conflict_start_shelf = tau, start
+
     def shelf_probs(self):
         """35.89: P(shelf) from the carry motion (softmax of the decayed scores), full shelves excluded, x prior"""
         ok = np.array([self.has_room(k) for k in range(len(self.shelves))])
         e = np.where(ok, np.exp(A.BETA * (self.ss - self.ss.max())), 0.0)
-        if self.shelf_prior is not None:
-            e = e * np.asarray(self.shelf_prior, float)
+        pr = self._eff_shelf_prior()
+        if pr is not None:
+            e = e * np.asarray(pr, float)
         return e / e.sum() if e.sum() > 0 else e
 
     def spot_ok(self, x, k):
@@ -235,6 +405,25 @@ class ModeAssist:
     def _to_mode1(self, x=None):
         if self.phase == 'pick':
             self.block = self.goal
+            if self.dual_rate and self.goal is not None and not self.prior_overridden_obj:
+                valid = [g for g in range(len(self.obj)) if not self._on_hold(g)]
+                sem = self._semantic_top_set(getattr(self.base, 'prior', None), valid)
+                if self.goal in sem:
+                    self.prior_tau_obj, self.prior_overridden_obj = 0.0, True
+                    self.n_override_obj += 1
+                    self.override_latency_obj = (self._step_i - self._conflict_start_obj + 1
+                                                 if self._conflict_start_obj is not None else 1)
+                    self.base.s[self.goal] = min(self.base.s[self.goal], -1.5)
+        if self.phase == 'place' and self.held is not None and self.shelf is not None:
+            if self.dual_rate and not self.prior_overridden_shelf:
+                valid = [k for k in range(len(self.shelves)) if self.has_room(k)]
+                sem = self._semantic_top_set(self.shelf_prior, valid)
+                if self.shelf in sem:
+                    self.prior_tau_shelf, self.prior_overridden_shelf = 0.0, True
+                    self.n_override_shelf += 1
+                    self.override_latency_shelf = (self._step_i - self._conflict_start_shelf + 1
+                                                   if self._conflict_start_shelf is not None else 1)
+                    self.ss[self.shelf] = min(self.ss[self.shelf], -1.5)
         # 35.68: after backing out, the user must relax once (wait_release); relaxing right there must not lock the
         # shelf just left, or the object just put down, again (it looped: lock, S, relax, lock...)
         if x is not None and self.phase in ('out', 'place'):
@@ -245,6 +434,7 @@ class ModeAssist:
                 self.block = self.last_put
             self.last_put = None
         self.m, self.phase, self.goal, self.shelf = 1, None, None, None
+        self._glide_cmd, self._glide_grace = None, 0
 
     def _grip(self, cmd, x):
         """35.86: Fist / HandOpen as gripper commands where they mean something, else a stop (counted as refused)"""
@@ -278,7 +468,8 @@ class ModeAssist:
             d[k] = np.inf
             crowded = crowded or bool((d < NEAR_LOCK).any())
         if prior is not None:
-            need = prior[k] < PRIOR_LOW and (self.lock_dwell not in ('context', 'place') or crowded)
+            low_thr = min(PRIOR_LOW, 0.6 / len(prior)) if self.dual_rate else PRIOR_LOW
+            need = prior[k] < low_thr and (self.lock_dwell not in ('context', 'place') or crowded)
         else:
             need = self.lock_dwell == 'all' or crowded
         return not need or self.rest_n >= CONFIRM_STEPS
@@ -288,7 +479,7 @@ class ModeAssist:
         if self.held is None:
             pre = self.obj + PRE
             d = np.linalg.norm((pre - x)[:, 1:], axis=1)
-            prior = getattr(self.base, 'prior', None)
+            prior = self._eff_obj_prior()
             for g in np.argsort(d):
                 if d[g] < LOCK_ALIGN and self.at_travel(x) and g != self.block and not self._on_hold(g):
                     if not self._prior_ok(prior, g, pre):
@@ -311,7 +502,7 @@ class ModeAssist:
                         P = self.shelf_probs()
                         if P[k] < A.P_LOCK and self.rest_n < CONFIRM_STEPS:
                             return                      # not clearly this shelf: a 1 s stop locks it
-                    elif not self._prior_ok(self.shelf_prior, k, self.shelves, shelf=True):
+                    elif not self._prior_ok(self._eff_shelf_prior(), k, self.shelves, shelf=True):
                         return
                     self.m, self.phase, self.shelf = 2, 'place', k
                     if self.ux_v2:
@@ -327,7 +518,10 @@ class ModeAssist:
 
     # ------------------------------------------------------------------ step
     def step(self, cmd, x):
-        m0 = self.m
+        self._step_i += 1
+        self._sync_priors()
+        m0, ph0 = self.m, self.phase
+        self._auto_switched = False
         v = self._step(cmd, x)
         if self.lowering is None and self.speed_scale != 1.0:
             v = v * float(np.clip(self.speed_scale, 0.25, 1.0))
@@ -335,13 +529,25 @@ class ModeAssist:
         if self.m != m0:
             self.switches += 1
             self.assist_off, self.mis_n = False, 0
+            if self.ux_v3:
+                self._blend_n = 3
             # 35.68 (user): S backs out, the mode switches to 1 at the travel plane, and the same held S would now mean
-            # DOWN and drop the arm at once. W / S change meaning between the modes, so after a switch made while W / S
-            # is held the arm waits until the user relaxes once (A / D at the plane mean the same in both: no wait).
-            # 35.91 (user): during that wait A / D move at once and end it; only W / S wait for the relax (Gazebo
-            # 35.90: backed out of a wrong shelf with S, then held D: the arm stood still until a relax)
-            if cmd in ('up', 'down'):
+            # DOWN and drop the arm at once. In ux_v3, auto-retract and predictive glide-in skip wait_release so motion
+            # stays continuous; manual S back-out still protects against accidental downward drop.
+            if cmd in ('up', 'down') and not (self.ux_v3 and self._auto_switched):
                 self.wait_release = True
+        elif self.ux_v3 and self.phase != ph0:
+            self._blend_n = 3
+        # ux_v3 velocity slew blending during mode/phase transitions (instantaneous on stop, zero lateral inside shelf)
+        if self.ux_v3:
+            if self._blend_n > 0 and np.linalg.norm(v) > 1e-6:
+                v = 0.60 * v + 0.40 * self._v_prev
+                if self.inside(np.asarray(x, float)):
+                    v[1] = 0.0
+                self._blend_n -= 1
+            else:
+                self._blend_n = 0
+            self._v_prev = v.copy()
         return v
 
     def _step(self, cmd, x):
@@ -372,19 +578,37 @@ class ModeAssist:
             return np.zeros(3)
         if self.grip_cmds and cmd in GRIPS:
             return self._grip(cmd, x)
+        if self.ux_v3 and self.m == 2 and self.phase == 'out':
+            # AI auto-retract: smoothly withdraw from shelf back to x_travel without forcing user to hold S
+            if self.at_travel(x):
+                self._to_mode1(x)
+                self._auto_switched = True
+                if moving and cmd in ('left', 'right'):
+                    pass  # fall through seamlessly into Mode 1 lateral motion on this very step!
+                else:
+                    return np.zeros(3)
+            else:
+                if moving and cmd == 'up' and self.held is not None and x[2] - self.lift_from < LIFT_IN:
+                    return np.array([0.0, 0.0, V_MAX * slow])
+                v_ret = V_MAX * 1.65 * slow
+                return np.array([-min(v_ret, (x[0] - self.x_travel) / DT), 0.0, 0.0])
         if not moving:
+            self._glide_cmd, self._glide_grace = None, 0
             return self._rest(x)
         self.rest_n, self.armed = 0, True
         self.msg = ''
         if self.m == 1:
             cruise = 1.0
+            conf_k = float(np.clip(self.conf, 0.0, 1.0)) if self.dual_rate else 1.0
             if self.held is None:
+                self._update_prior_trust('obj', u, x)
                 v = self._steer(cmd, u, x)
                 if self.ux_v2 and not self.assist_off:
                     d_min = float(np.min(np.linalg.norm(((self.obj + PRE) - x)[:, 1:], axis=1)))
                     # Smoothly boost speed up to 1.85x in open space (>10 cm from any target), taper to 1.0x near target
-                    cruise = 1.0 + 0.85 * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
+                    cruise = 1.0 + 0.85 * conf_k * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
             else:
+                self._update_prior_trust('shelf', u, x)
                 # 35.89: shelf goal scores from the carry motion (y, z), as Assist._score does for the objects
                 aim = self.shelves + np.array([0.0, 0.0, SHELF_AIM]) - x
                 aim[:, 0] = 0.0
@@ -416,13 +640,49 @@ class ModeAssist:
                         v = V_MAX * unit((1.0 - a_sh) * u + a_sh * d_h)
                     else:
                         v = V_MAX * u
-                    cruise = 1.0 + 0.85 * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
+                    cruise = 1.0 + 0.85 * conf_k * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
                 else:
                     v = V_MAX * u
             v = v * cruise
             v[0] = (self.x_travel - x[0]) / DT if abs(self.x_travel - x[0]) > 1e-4 else 0.0   # stay in the plane
-            return v * slow
+            v_out = v * slow
+            # ux_v3: seamless predictive glide-in to Mode 2 when high-confidence goal is already aligned in y-z
+            glide_conf_ok = (not self.dual_rate) or (self.conf >= CONF_GLIDE_MIN)
+            if self.ux_v3 and glide_conf_ok and not self.assist_off and self.at_travel(x):
+                if self.held is None:
+                    P = self.probs()
+                    g = int(np.argmax(P))
+                    pre = self.obj + PRE
+                    dv_g = (pre[g] - x)[1:]
+                    d_yz = float(np.linalg.norm(dv_g))
+                    heading_ok = (not self.dual_rate) or d_yz < 0.022 or float(u[1:] @ unit(dv_g)) >= -0.15
+                    prior = self._eff_obj_prior()
+                    if (P[g] >= 0.72 and d_yz < 0.032 and heading_ok and g != self.block and not self._on_hold(g)
+                            and self._prior_ok(prior, g, pre)):
+                        self.m, self.phase, self.goal = 2, 'pick', g
+                        self._auto_switched = True
+                        if self.dual_rate and cmd in ('down', 'left', 'right'):
+                            self._glide_cmd, self._glide_grace = cmd, 4
+                else:
+                    k = self.shelf_of(x)
+                    if k is not None and (self.block_shelf is None or k != self.block_shelf[0]):
+                        bottom = x[2] - OBJ_H / 2 - self.shelves[k][2]
+                        P_sh = self.shelf_probs()
+                        sp = self.best_spot(k, x[1])
+                        if (sp is not None and P_sh[k] >= 0.65 and -0.02 <= bottom <= 0.10
+                                and abs(x[1] - float(sp[1])) < 0.035 and self.has_room(k)):
+                            self.m, self.phase, self.shelf = 2, 'place', k
+                            self.place_y = float(sp[1])
+                            self._auto_switched = True
+                            if self.dual_rate and cmd in ('down', 'left', 'right'):
+                                self._glide_cmd, self._glide_grace = cmd, 4
+            return v_out
         # mode 2
+        if self._glide_grace > 0:
+            if cmd == self._glide_cmd:
+                self._glide_grace -= 1
+                return np.zeros(3)                  # wait out human reaction delay on stale glide-in command
+            self._glide_cmd, self._glide_grace = None, 0
         ins = self.inside(x)
         if cmd in ('left', 'right'):
             if not self.at_travel(x):
@@ -457,9 +717,9 @@ class ModeAssist:
                     return np.array([0, 0, -min(V_MAX * slow, (x[2] - z_max) / DT)])  # lower first
                 if self.ux_v2 and self.place_y is not None and not self.inside(x):
                     dy = self.place_y - x[1]
-                    if abs(dy) > 0.003:
+                    if abs(dy) > 0.001:
                         return np.array([0, np.sign(dy) * min(V_MAX * slow, abs(dy) / DT), 0])
-                lim = self.shelves[k][0] + SHELF_HX - EDGE
+                lim = self.shelves[k][0] + SHELF_HX - EDGE - 0.002
                 for i, o in enumerate(self.obj):
                     if i != self.held and abs(o[2] - x[2]) < OBJ_H and abs(o[1] - x[1]) < 2 * OBJ_R + GAP and o[0] > x[0]:
                         lim = min(lim, o[0] - (2 * OBJ_R + GAP))      # an object in the lane: stop before it
@@ -488,7 +748,7 @@ class ModeAssist:
     def _steer(self, cmd, u, x):
         """mode 1, empty hand: the user's direction blended with the assist's (y, z only; depth stays in the plane)"""
         pre = self.obj + PRE
-        P = self.base.probs()
+        P = self.probs()
         zones = np.array([self.base.zone(g, x) for g in range(len(self.obj))])
         D = pre - x
         D[:, 0] = 0.0
@@ -502,7 +762,7 @@ class ModeAssist:
             dirn = D[g]
         else:
             self.base._score(u * self.conf, x)          # 35.94c: a low-confidence command counts less
-            P = self.base.probs()
+            P = self.probs()
             w = P * zones
             m = (w[:, None] * D).sum(0)
             a = self.level * float(np.clip((np.linalg.norm(m) - MIX_ON) / (MIX_FULL - MIX_ON), 0, 1))
@@ -564,7 +824,13 @@ class ModeAssist:
     lock_cmd = None
 
     def probs(self):
-        return self.base.probs()
+        if not self.dual_rate:
+            return self.base.probs()
+        e = np.exp(A.BETA * (self.base.s - self.base.s.max()))
+        pr = self._eff_obj_prior()
+        if pr is not None:
+            e = e * pr
+        return e / e.sum()
 
     @property
     def state(self):
@@ -589,7 +855,7 @@ class ModeAssist:
                 return 'carry', 'MODE 1', f'模式 1：夾著物體 {self.held}，自由移動；在架子前方停下就切到模式 2 放置', self.held
             if self.assist_off:
                 return 'off', 'MODE 1  assist off', '模式 1：輔助暫停（你的方向和系統猜的不同），放鬆一下就恢復', None
-            P = self.base.probs()
+            P = self.probs()
             g = int(np.argmax(P))
             if P[g] >= A.P_ON and self.base.zone(g, x) > 0:
                 return 'lead', f'MODE 1  {g}?', f'模式 1：系統猜是物體 {g}，在它前面停下就切到模式 2', g
@@ -607,6 +873,8 @@ class ModeAssist:
                 return 'place', 'MODE 2  SPACE 1s: put down', '模式 2：W／S 調整深度，空白鍵放鬆 1 秒放下', self.held
             return 'place_in', 'MODE 2  W: in / S: out', f'模式 2：放到架子 {self.shelf}，W 放進去、S 退出', self.held
         if self.phase == 'out':
+            if self.ux_v3:
+                return 'out', 'AI auto-retract...', 'AI 輔助：正在平滑退回安全平面，完成後自動切回模式 1', self.held
             return 'out', 'MODE 2  S: back out', '模式 2：按 S 退回前方平面，退回後自動回模式 1', self.held
         return 'free2', 'MODE 2  W/S', '模式 2（手動）：W 前進、S 後退，E 切回模式 1', None
 

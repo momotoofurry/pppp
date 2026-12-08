@@ -9,15 +9,16 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assist'))
-import scenes as SC  # noqa: E402  (35.101: python3 make_world.py <out> [3obj | crowded | layout.json])
+import scenes as SC  # noqa: E402  (35.101: python3 make_world.py <out> [3obj | crowded | crowded12 | layout.json] [--no-tags])
 
-out_path = os.path.abspath(sys.argv[1])
-_o, _s = SC.load(sys.argv[2] if len(sys.argv) > 2 else '3obj')
+args = [a for a in sys.argv[1:] if a != '--no-tags']
+USE_TAGS = '--no-tags' not in sys.argv[1:]
+out_path = os.path.abspath(args[0])
+_o, _s = SC.load(args[1] if len(args) > 1 else '3obj')
 OBJ = [tuple(map(float, p)) for p in _o]
 SHELVES = [tuple(map(float, p)) for p in _s]
 
 TAG_DIR = os.path.join(os.path.dirname(out_path), 'tags')
-os.makedirs(TAG_DIR, exist_ok=True)
 TAG_SIZE_M = 0.040      # 40 mm black square (--tag-size 0.04)
 BORDER_M = 0.008        # 8 mm white quiet zone per side (clear contrast for OpenCV quad detector)
 PLAQUE_M = TAG_SIZE_M + 2 * BORDER_M  # 56 mm total plaque
@@ -25,6 +26,7 @@ PLAQUE_M = TAG_SIZE_M + 2 * BORDER_M  # 56 mm total plaque
 
 def generate_tag_assets(n_tags):
     """Generate crisp AprilTag 36h11 PNG textures and OGRE .material script for Gazebo Classic."""
+    os.makedirs(TAG_DIR, exist_ok=True)
     adict = cv2.aruco.Dictionary_get(cv2.aruco.DICT_APRILTAG_36h11)
     # 8x8 cells -> 20 px/cell = 160 px tag + 32 px white border = 224 px (exact 40:56 ratio)
     tag_px, pad_px = 160, 32
@@ -57,7 +59,7 @@ def generate_tag_assets(n_tags):
     return mat_path
 
 
-MAT_PATH = generate_tag_assets(len(OBJ))
+MAT_PATH = generate_tag_assets(len(OBJ)) if USE_TAGS else None
 
 
 def shelf(i, x, y, top):
@@ -77,6 +79,25 @@ def obj(i, x, y, z):
     m, r, h = 0.1, 0.03, 0.10
     ixx = m * (3 * r * r + h * h) / 12
     izz = m * r * r / 2
+    # Subtle paired lab-bottle colors when tag-free (e.g. twin water bottles, amber reagent bottles, teal beakers)
+    palette = [
+        (0.68, 0.80, 0.88), (0.68, 0.80, 0.88),
+        (0.76, 0.56, 0.34), (0.76, 0.56, 0.34),
+        (0.58, 0.78, 0.72), (0.58, 0.78, 0.72),
+    ]
+    cr, cg, cb = palette[i % len(palette)] if not USE_TAGS else (0.75, 0.75, 0.78)
+    tag_vis = '' if not USE_TAGS else f"""
+        <visual name="tag_{i}">
+          <pose>-{r + 0.0006:.4f} 0 0 0 0 0</pose>
+          <geometry><box><size>0.001 {PLAQUE_M:.4f} {PLAQUE_M:.4f}</size></box></geometry>
+          <material>
+            <script>
+              <uri>file://{MAT_PATH}</uri>
+              <uri>file://{TAG_DIR}</uri>
+              <name>AprilTag/Tag{i}</name>
+            </script>
+          </material>
+        </visual>"""
     return f"""
     <model name="object_{i}">
       <pose>{x} {y} {z + 0.001} 0 0 0</pose>
@@ -88,18 +109,7 @@ def obj(i, x, y, z):
             <contact><ode><kp>1e5</kp><kd>10</kd><min_depth>0.001</min_depth><max_vel>0.1</max_vel></ode></contact>
           </surface></collision>
         <visual name="v"><geometry><cylinder><radius>{r}</radius><length>{h}</length></cylinder></geometry>
-          <material><ambient>0.75 0.75 0.78 1</ambient><diffuse>0.75 0.75 0.78 1</diffuse></material></visual>
-        <visual name="tag_{i}">
-          <pose>-{r + 0.0006:.4f} 0 0 0 0 0</pose>
-          <geometry><box><size>0.001 {PLAQUE_M:.4f} {PLAQUE_M:.4f}</size></box></geometry>
-          <material>
-            <script>
-              <uri>file://{MAT_PATH}</uri>
-              <uri>file://{TAG_DIR}</uri>
-              <name>AprilTag/Tag{i}</name>
-            </script>
-          </material>
-        </visual>
+          <material><ambient>{cr} {cg} {cb} 1</ambient><diffuse>{cr} {cg} {cb} 1</diffuse></material></visual>{tag_vis}
       </link>
     </model>"""
 
@@ -118,4 +128,7 @@ world = f"""<?xml version="1.0"?>
 </sdf>
 """
 open(out_path, 'w', encoding='utf-8').write(world)
-print('written', out_path, 'with', len(OBJ), 'AprilTag 36h11 textures in', TAG_DIR)
+if USE_TAGS:
+    print('written', out_path, 'with', len(OBJ), 'AprilTag 36h11 textures in', TAG_DIR)
+else:
+    print('written', out_path, 'with', len(OBJ), 'tag-free objects (for depth clustering)')
