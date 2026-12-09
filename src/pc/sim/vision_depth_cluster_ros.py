@@ -12,9 +12,14 @@ Usage (WSL ROS 2 Humble):
   python3 src/pc/sim/vision_depth_cluster_ros.py --self-test
 """
 import argparse
+import os
+import sys
 import time
 import cv2
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assist'))
+import grasp_pose as GP  # noqa: E402
 
 
 def backproject_depth(depth_m, K, stride=4, z_min=0.15, z_max=1.80):
@@ -83,8 +88,9 @@ def remove_horizontal_planes(pts, z_bin=0.004, band=0.008, min_pts=80, min_xy_sp
     return pts[keep]
 
 
-def cluster_objects(pts, cam_pos_base, voxel=0.015, min_pts=25, min_h=0.04, max_w=0.20, depth_offset=0.022):
-    """Vectorized 2D OpenCV C++ connected-components clustering with Z-gap splitting for stacked shelves."""
+def cluster_objects(pts, cam_pos_base, voxel=0.015, min_pts=25, min_h=0.032, max_w=0.20, depth_offset=0.022,
+                    return_pose=False):
+    """Vectorized 2D OpenCV C++ connected-components clustering with Z-gap splitting and optional 3D PCA pose."""
     if len(pts) < min_pts:
         return []
     xy_min = pts[:, :2].min(axis=0)
@@ -126,7 +132,11 @@ def cluster_objects(pts, cam_pos_base, voxel=0.015, min_pts=25, min_h=0.04, max_
             rn = float(np.linalg.norm(ray))
             if rn > 1e-4 and depth_offset > 0.0:
                 center[:2] += (ray / rn) * depth_offset
-            objs.append(center)
+            if return_pose:
+                axis, extents, upright, _ = GP.estimate_pca_axis(sub)
+                objs.append((center, axis, extents, upright))
+            else:
+                objs.append(center)
     return objs
 
 
@@ -153,11 +163,45 @@ def run_self_test():
         pts.append(np.column_stack((x, y, z)))
     cloud = np.vstack(pts)
     fg = remove_horizontal_planes(cloud)
-    est = cluster_objects(fg, cam_pos, depth_offset=0.021)
+    est = cluster_objects(fg, cam_pos, depth_offset=0.021, return_pose=True)
     assert len(est) == 3, f'expected 3 clusters, got {len(est)}'
-    errs = [min(float(np.linalg.norm(e - g)) for e in est) * 1000.0 for g in gt]
-    print(f'[self-test] detected {len(est)}/3 objects, max 3D err = {max(errs):.2f} mm (errs={[round(e, 2) for e in errs]})')
+    errs = [min(float(np.linalg.norm(e[0] - g)) for e in est) * 1000.0 for g in gt]
+    assert all(e[3] for e in est), f'upright cylinders misclassified as lying: {est}'
+    print(f'[self-test] upright 3/3 detected, max 3D err = {max(errs):.2f} mm (errs={[round(e, 2) for e in errs]})')
     assert max(errs) < 15.0, f'3D error too high: {errs}'
+
+    # Lying cylinders test (horizontal along Y on top shelf, horizontal along X on lower shelf)
+    gt_lie = [
+        (np.array([0.72, 0.25, 0.28]), np.array([0.0, 1.0, 0.0]), 'pitched_top'),
+        (np.array([0.72, -0.25, 0.08]), np.array([1.0, 0.0, 0.0]), 'side_longitudinal'),
+    ]
+    pts_lie = []
+    for sx, sy, sz in shelves:
+        u = rng.uniform(-0.10, 0.10, 300)
+        v = rng.uniform(-0.08, 0.08, 300)
+        pts_lie.append(np.column_stack((sx + u, sy + v, np.full(300, sz) + rng.normal(0, 0.001, 300))))
+    for center, ax, _ in gt_lie:
+        a = ax / np.linalg.norm(ax)
+        ref = np.array([0.0, 0.0, 1.0])
+        u = np.cross(a, ref)
+        v = ref
+        # Front-top visible hemisphere facing camera at cam_pos
+        ang = rng.uniform(-0.2 * np.pi, 1.0 * np.pi, 320)
+        s = rng.uniform(-h / 2, h / 2, 320)
+        p = center + s[:, None] * a + r * np.cos(ang)[:, None] * u + r * np.sin(ang)[:, None] * v
+        pts_lie.append(p + rng.normal(0, 0.0008, p.shape))
+    fg_lie = remove_horizontal_planes(np.vstack(pts_lie))
+    est_lie = cluster_objects(fg_lie, cam_pos, depth_offset=0.012, return_pose=True)
+    assert len(est_lie) == 2, f'expected 2 lying clusters, got {len(est_lie)}'
+    for center, true_ax, exp_mode in gt_lie:
+        best = min(est_lie, key=lambda e: float(np.linalg.norm(e[0] - center)))
+        ang_err = np.rad2deg(np.arccos(np.clip(abs(float(best[1] @ true_ax)), 0.0, 1.0)))
+        g_sel = GP.select_grasp_pose(best[0], best[1], shelves=shelves, extents=best[2])
+        assert not best[3] and ang_err < 8.0 and g_sel['mode'] == exp_mode, (
+            f'lying test failed: upright={best[3]}, ang_err={ang_err:.2f}, mode={g_sel["mode"]} != {exp_mode}'
+        )
+        print(f'[self-test] lying obj err={np.linalg.norm(best[0]-center)*1000:.2f} mm, '
+              f'axis err={ang_err:.2f} deg -> grasp={g_sel["mode"]}')
 
 
 def _quat_to_rot(q):
@@ -239,15 +283,17 @@ def run_ros(args):
                 return
 
             fg = remove_horizontal_planes(pts_ws)
-            dets = cluster_objects(fg, t, voxel=args.voxel, min_pts=args.min_pts, depth_offset=args.depth_offset)
+            dets = cluster_objects(fg, t, voxel=args.voxel, min_pts=args.min_pts,
+                                   depth_offset=args.depth_offset, return_pose=True)
             if not dets:
                 return
 
             if not self.tracks:
                 if args.expected > 0 and len(dets) < args.expected:
                     return
-                dets.sort(key=lambda p: (-round(p[1], 2), p[0]))
-                self.tracks = [d.copy() for d in (dets[:args.expected] if args.expected > 0 else dets)]
+                dets.sort(key=lambda d: (-round(d[0][1], 2), d[0][0]))
+                sel = dets[:args.expected] if args.expected > 0 else dets
+                self.tracks = [[d[0].copy(), d[1].copy()] for d in sel]
             else:
                 used = set()
                 for ti, tr in enumerate(self.tracks):
@@ -255,24 +301,35 @@ def run_ros(args):
                     for j, d in enumerate(dets):
                         if j in used:
                             continue
-                        dist = float(np.linalg.norm(d - tr))
+                        dist = float(np.linalg.norm(d[0] - tr[0]))
                         if dist < best_d:
                             best_d, best_j = dist, j
                     if best_j >= 0:
                         used.add(best_j)
-                        self.tracks[ti] = (1.0 - args.ema) * tr + args.ema * dets[best_j]
+                        tr[0] = (1.0 - args.ema) * tr[0] + args.ema * dets[best_j][0]
+                        ax_new = dets[best_j][1]
+                        if float(ax_new @ tr[1]) < 0.0:
+                            ax_new = -ax_new
+                        ax_ema = (1.0 - args.ema) * tr[1] + args.ema * ax_new
+                        n_ax = float(np.linalg.norm(ax_ema))
+                        if n_ax > 1e-6:
+                            tr[1] = ax_ema / n_ax
 
             pa = PoseArray()
             pa.header.stamp = msg.header.stamp
             pa.header.frame_id = args.target_frame
-            for p in self.tracks:
+            for p, ax in self.tracks:
                 pose = Pose()
                 pose.position.x, pose.position.y, pose.position.z = float(p[0]), float(p[1]), float(p[2])
-                pose.orientation.w = 1.0
+                q_ax = GP.axis_to_quat(ax)
+                pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w = [float(v) for v in q_ax]
                 pa.poses.append(pose)
             self.pub.publish(pa)
             if args.print_objs:
-                s = ' '.join(f'obj{i}=[{p[0]:.3f}, {p[1]:.3f}, {p[2]:.3f}]' for i, p in enumerate(self.tracks))
+                s = ' '.join(
+                    f'obj{i}=[{p[0]:.3f},{p[1]:.3f},{p[2]:.3f}]({"up" if abs(ax[2])>=0.7 else "lie"})'
+                    for i, (p, ax) in enumerate(self.tracks)
+                )
                 self.get_logger().info(s)
 
     node = DepthClusterNode()

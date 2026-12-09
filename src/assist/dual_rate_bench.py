@@ -12,6 +12,7 @@ Usage:
   python3 src/assist/dual_rate_bench.py --unit-test --trials 200 --scene both
 """
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import os
 import sys
 import numpy as np
@@ -115,7 +116,28 @@ def run_unit_tests():
     ma6.step('left', x_near)
     assert ma6.m == 2 and ma6.phase == 'pick' and ma6.goal == 0, 'T6 failed: high-confidence sEMG did not glide in'
     print('  [PASS] T6 Uncertainty-aware glide-in blocked at conf=0.25 and activated smoothly at conf=0.90')
-    print('ALL 6 C2 UNIT TESTS PASSED!\n')
+
+    # T7: IMU relative-zero clutch (deadzone, 360-deg diagonal steering, Midas-touch rejection on rest)
+    cl = M.ImuClutch(deadzone_deg=6.0, full_deg=25.0)
+    u0, _ = cl.update(False, 30.0, -40.0)   # arm moving while relaxed -> zero motion
+    assert np.allclose(u0, 0.0)
+    u1, _ = cl.update(True, 10.0, 20.0)     # rising edge snapshots zero (10, 20)
+    assert np.allclose(u1, 0.0)
+    u2, _ = cl.update(True, 13.0, 23.0)     # delta=(+3,+3), hypot=4.24 <= 6 deg deadzone
+    assert np.allclose(u2, 0.0)
+    u3, _ = cl.update(True, -8.0, 38.0)     # delta=(-18 deg pitch, +18 deg yaw) -> full diagonal (+y, -z)
+    assert u3[1] > 0.65 and u3[2] < -0.65 and abs(np.linalg.norm(u3) - 1.0) < 1e-6
+    u4, _ = cl.update(False, -8.0, 38.0)    # relax disconnects immediately
+    assert np.allclose(u4, 0.0)
+    print('  [PASS] T7 IMU relative-zero clutch (Midas-touch rejection, 6 deg deadzone, 360-deg diagonal vector)')
+
+    # T8: Explicit abort gesture ("WristExt / Stop!") overrides wrong LLM prior in 100 ms & cancels Mode 2
+    ma8 = M.ModeAssist(obj, sh, rule='mix', ux_v3=True, dual_rate=True)
+    ma8.set_prior(obj=np.array([0.88, 0.06, 0.06]))
+    v8 = ma8.step('abort', MS.X0.copy())
+    assert np.allclose(v8, 0.0) and ma8.prior_overridden_obj and ma8.prior_tau_obj == 0.0
+    print(f'  [PASS] T8 Explicit abort gesture vetoed wrong LLM prior in {ma8.override_latency_obj * 100} ms')
+    print('ALL 8 C2 + IMU UNIT TESTS PASSED!\n')
 
 
 def make_prior(regime, rng, n, target, obj_coords=None, free_idx=None):
@@ -163,7 +185,8 @@ def sim_conf_for_step(want, cmd, rng):
     return float(np.clip(rng.normal(0.32, 0.16), 0.05, 0.85))
 
 
-def run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux_v3, dual_rate, lock_rule='intent'):
+def run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux_v3, dual_rate, lock_rule='intent',
+              imu_mode=False):
     ma = M.ModeAssist(objects.copy(), shelves.copy(), rule='mix', lock_rule=lock_rule,
                       ux_v2=ux_v3, ux_v3=ux_v3, dual_rate=dual_rate)
     col = M.Collisions(ma)
@@ -175,7 +198,9 @@ def run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux_v3, dua
     if po is not None:
         ma.set_prior(obj=po, shelf=ps)
 
-    dec = S.Decoder(S.SET5, err_rate, rng)
+    # 5-class intuitive IMU+sEMG decoder (lower error rate due to 5 vs 7 classes, or matched err_rate for fair A/B)
+    imu_classes = ('clutch', 'abort', 'grip_close', 'grip_open', 'rest')
+    dec = S.Decoder(imu_classes if imu_mode else S.SET5, err_rate, rng)
     x = np.array([ma.x_travel, 0.0, 0.35])
     hist = [x.copy()] * (S.REACT + 1)
     v_prev = np.zeros(3)
@@ -188,46 +213,85 @@ def run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux_v3, dua
     ov_flag_o = ov_flag_s = False
 
     for t in range(MS.T_MAX):
-        # User policy adapted for arbitrary scene shelves
         seen = hist[-1 - S.REACT]
-        if ma.lowering is not None or ma.wait_release:
-            want = 'rest'
-        elif ma.m == 2:
-            if ma.phase == 'pick':
-                want = 'down' if ma.goal != t_obj else ('rest' if np.linalg.norm(ma.obj[t_obj] - seen) < M.GRASP_TOL else 'up')
-            elif ma.phase == 'out':
-                want = 'down'
-            elif ma.phase == 'place':
-                if ma.shelf != t_shelf:
-                    want = 'down'
-                elif '邊緣' in ma.msg or seen[0] < shelves[t_shelf][0] - 0.01:
-                    want = 'up'
-                else:
-                    want = 'rest'
-            else:
-                want = 'down'
-        else:
-            if ma.held is None:
-                tgt, tol = ma.obj[t_obj], M.LOCK_ALIGN * 0.6
-            else:
-                tgt = np.array([0.0, shelves[t_shelf][1], shelves[t_shelf][2] + M.OBJ_H / 2 + 0.04])
-                tol = 0.02
-            d = tgt - seen
-            d[0] = 0.0
-            if np.abs(d[1:]).max() < tol:
+        u_vec = None
+        if imu_mode:
+            if ma.lowering is not None or ma.wait_release:
                 want = 'rest'
-            else:
-                want, idx = MS.axis_toward(d)
-                if abs(d[idx]) < MS.LEAD and dec.est not in (None, 'rest'):
+            elif ma.m == 2:
+                if ma.phase == 'pick':
+                    want = 'abort' if ma.goal != t_obj else ('rest' if np.linalg.norm(ma.obj[t_obj] - seen) < M.GRASP_TOL else 'clutch')
+                elif ma.phase == 'out':
                     want = 'rest'
-
-        cmd = dec(want)
-        if cmd != 'rest':
-            emg_active += 1
+                elif ma.phase == 'place':
+                    if ma.shelf != t_shelf:
+                        want = 'abort'
+                    elif '邊緣' in ma.msg or seen[0] < shelves[t_shelf][0] - 0.01:
+                        want = 'clutch'
+                    else:
+                        want = 'rest'
+                else:
+                    want = 'abort'
+            else:
+                if ma.held is None:
+                    tgt, tol = ma.obj[t_obj], M.LOCK_ALIGN * 0.55
+                else:
+                    tgt = np.array([0.0, shelves[t_shelf][1], shelves[t_shelf][2] + M.OBJ_H / 2 + 0.04])
+                    tol = 0.02
+                d = tgt - seen
+                d[0] = 0.0
+                dn = float(np.linalg.norm(d))
+                if dn < tol:
+                    want = 'rest'
+                else:
+                    want = 'clutch'
+                    # Continuous 360-deg forearm IMU pointing with realistic +-4 deg angular jitter & proportional taper
+                    ang = np.arctan2(d[2], d[1]) + rng.normal(0.0, np.deg2rad(4.0))
+                    mag = float(np.clip(dn / 0.12, 0.35, 1.0))
+                    u_vec = np.array([0.0, np.cos(ang) * mag, np.sin(ang) * mag], dtype=float)
+            cmd = dec(want)
+            if cmd != 'rest':
+                emg_active += 1
+            if cmd != 'clutch':
+                u_vec = None
+        else:
+            if ma.lowering is not None or ma.wait_release:
+                want = 'rest'
+            elif ma.m == 2:
+                if ma.phase == 'pick':
+                    want = 'down' if ma.goal != t_obj else ('rest' if np.linalg.norm(ma.obj[t_obj] - seen) < M.GRASP_TOL else 'up')
+                elif ma.phase == 'out':
+                    want = 'down'
+                elif ma.phase == 'place':
+                    if ma.shelf != t_shelf:
+                        want = 'down'
+                    elif '邊緣' in ma.msg or seen[0] < shelves[t_shelf][0] - 0.01:
+                        want = 'up'
+                    else:
+                        want = 'rest'
+                else:
+                    want = 'down'
+            else:
+                if ma.held is None:
+                    tgt, tol = ma.obj[t_obj], M.LOCK_ALIGN * 0.6
+                else:
+                    tgt = np.array([0.0, shelves[t_shelf][1], shelves[t_shelf][2] + M.OBJ_H / 2 + 0.04])
+                    tol = 0.02
+                d = tgt - seen
+                d[0] = 0.0
+                if np.abs(d[1:]).max() < tol:
+                    want = 'rest'
+                else:
+                    want, idx = MS.axis_toward(d)
+                    if abs(d[idx]) < MS.LEAD and dec.est not in (None, 'rest'):
+                        want = 'rest'
+            cmd = dec(want)
+            if cmd != 'rest':
+                emg_active += 1
         ma.conf = sim_conf_for_step(want, cmd, rng)
         xp = x.copy()
         h0 = ma.held
-        v = ma.step(cmd if cmd != 'rest' else None, x)
+        v = ma.step(cmd if cmd != 'rest' else None, x, u_vec=u_vec)
         if t > 0:
             dv = (v - v_prev) / M.DT
             jerk_sq.append(float(np.dot(dv, dv)))
@@ -279,33 +343,58 @@ def run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux_v3, dua
                 lat_o=ov_lat_o, lat_s=ov_lat_s)
 
 
-def run_benchmark(scene_name, n_trials, err_rate):
+def _eval_config(args_tuple):
+    label, regime, ux3, dr, imu_m, objects, shelves, free_sh, n_trials, err_rate = args_tuple
+    rng = np.random.default_rng(2026)
+    prng = np.random.default_rng(9026)
+    rows = [run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux3, dr, imu_mode=imu_m)
+            for _ in range(n_trials)]
+    return label, regime, rows
+
+
+def run_benchmark(scene_name, n_trials, err_rate, compare_imu=False):
     objects, shelves = SC.load(scene_name)
     free_sh = SC.free_shelves(objects, shelves)
     print(f'=== Exp 2/3/4 Dual-Rate Benchmark | scene={scene_name} ({len(objects)} objs, {len(free_sh)} free shelves) | '
-          f'N={n_trials} paired trials | EMG window err={err_rate:.2f} ===')
-    header = (f'{"Condition":32s} {"Succ%":>6s} {"Col":>4s} {"Time(s)":>8s} {"WL(o/s)":>10s} '
+          f'N={n_trials} paired trials | EMG window err={err_rate:.2f} ===', flush=True)
+    header = (f'{"Condition":34s} {"Succ%":>6s} {"Col":>4s} {"Time(s)":>8s} {"WL(o/s)":>10s} '
               f'{"WL_t(s)":>7s} {"Jerk":>6s} {"EMG_st":>7s} {"Ov%(W/R)":>11s} {"OvLat":>7s}')
-    print(header)
-    print('-' * len(header))
+    print(header, flush=True)
+    print('-' * len(header), flush=True)
 
-    configs = [
-        ('Pure sEMG (ux_v3, no LLM)',     'none',      True, False),
-        ('Pure sEMG (ux_v3 + dual_rate)', 'none',      True, True),
-        ('LLM Right   | static ux_v3',    'right',     True, False),
-        ('LLM Right   | dual_rate (C2)',  'right',     True, True),
-        ('LLM Ambig   | static ux_v3',    'ambiguous', True, False),
-        ('LLM Ambig   | dual_rate (C2)',  'ambiguous', True, True),
-        ('LLM Wrong   | static ux_v3',    'wrong',     True, False),
-        ('LLM Wrong   | dual_rate (C2)',  'wrong',     True, True),
-        ('LLM Mix70%  | static ux_v3',    'mixed70',   True, False),
-        ('LLM Mix70%  | dual_rate (C2)',  'mixed70',   True, True),
-    ]
+    if compare_imu:
+        configs = [
+            ('Discrete sEMG | Pure (C2)',         'none',      True, True, False),
+            ('IMU+sEMG 360  | Pure (C2)',         'none',      True, True, True),
+            ('Discrete sEMG | LLM Right (C2)',    'right',     True, True, False),
+            ('IMU+sEMG 360  | LLM Right (C2)',    'right',     True, True, True),
+            ('Discrete sEMG | LLM Ambig (C2)',    'ambiguous', True, True, False),
+            ('IMU+sEMG 360  | LLM Ambig (C2)',    'ambiguous', True, True, True),
+            ('Discrete sEMG | LLM Wrong (C2)',    'wrong',     True, True, False),
+            ('IMU+sEMG 360  | LLM Wrong (C2)',    'wrong',     True, True, True),
+            ('Discrete sEMG | LLM Mix70% (C2)',   'mixed70',   True, True, False),
+            ('IMU+sEMG 360  | LLM Mix70% (C2)',   'mixed70',   True, True, True),
+        ]
+    else:
+        configs = [
+            ('Pure sEMG (ux_v3, no LLM)',         'none',      True, False, False),
+            ('Pure sEMG (ux_v3 + dual_rate)',     'none',      True, True,  False),
+            ('LLM Right   | static ux_v3',        'right',     True, False, False),
+            ('LLM Right   | dual_rate (C2)',      'right',     True, True,  False),
+            ('LLM Ambig   | static ux_v3',        'ambiguous', True, False, False),
+            ('LLM Ambig   | dual_rate (C2)',      'ambiguous', True, True,  False),
+            ('LLM Wrong   | static ux_v3',        'wrong',     True, False, False),
+            ('LLM Wrong   | dual_rate (C2)',      'wrong',     True, True,  False),
+            ('LLM Mix70%  | static ux_v3',        'mixed70',   True, False, False),
+            ('LLM Mix70%  | dual_rate (C2)',      'mixed70',   True, True,  False),
+        ]
 
-    for label, regime, ux3, dr in configs:
-        rng = np.random.default_rng(2026)
-        prng = np.random.default_rng(9026)
-        rows = [run_trial(objects, shelves, free_sh, rng, prng, err_rate, regime, ux3, dr) for _ in range(n_trials)]
+    jobs = [(label, regime, ux3, dr, imu_m, objects, shelves, free_sh, n_trials, err_rate)
+            for label, regime, ux3, dr, imu_m in configs]
+    with ProcessPoolExecutor(max_workers=min(len(jobs), os.cpu_count() or 4)) as ex:
+        results = list(ex.map(_eval_config, jobs))
+
+    for label, regime, rows in results:
         succ = 100.0 * np.mean([r['ok'] for r in rows])
         cols = sum(r['col'] for r in rows)
         ok_t = [r['time'] for r in rows if r['ok']]
@@ -316,7 +405,6 @@ def run_benchmark(scene_name, n_trials, err_rate):
         jerk = float(np.mean([r['jerk'] for r in rows]))
         emg = float(np.mean([r['emg'] for r in rows]))
 
-        # Override rate on wrong vs right priors, plus median latency (ms) on wrong priors
         w_flags = [r['ov_o'] for r in rows if r['wrong_o']] + [r['ov_s'] for r in rows if r['wrong_s']]
         r_flags = [r['ov_o'] for r in rows if not r['wrong_o'] and regime != 'none'] + [r['ov_s'] for r in rows if not r['wrong_s'] and regime != 'none']
         w_lats = [r['lat_o'] * 100 for r in rows if r['wrong_o'] and r['lat_o'] is not None] + [
@@ -324,14 +412,15 @@ def run_benchmark(scene_name, n_trials, err_rate):
         ov_w = f'{100*np.mean(w_flags):4.0f}' if w_flags else '  - '
         ov_r = f'{100*np.mean(r_flags):3.0f}' if r_flags else ' - '
         lat_s = f'{np.median(w_lats):4.0f}ms' if w_lats else '   -  '
-        print(f'{label:32s} {succ:6.1f} {cols:4d} {t_med:8.2f} {wlo:4.2f}/{wls:4.2f} '
-              f'{wlt:7.2f} {jerk:6.3f} {emg:7.1f} {ov_w}/{ov_r}% {lat_s:>7s}')
-    print()
+        print(f'{label:34s} {succ:6.1f} {cols:4d} {t_med:8.2f} {wlo:4.2f}/{wls:4.2f} '
+              f'{wlt:7.2f} {jerk:6.3f} {emg:7.1f} {ov_w}/{ov_r}% {lat_s:>7s}', flush=True)
+    print(flush=True)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--unit-test', action='store_true')
+    ap.add_argument('--compare-imu', action='store_true', help='Compare discrete 4-dir sEMG vs IMU+sEMG 360-deg clutch')
     ap.add_argument('--trials', type=int, default=200)
     ap.add_argument('--scene', default='both', choices=['3obj', 'crowded', 'both'])
     ap.add_argument('--err', type=float, default=0.10, help='Simulated EMG window error rate')
@@ -341,7 +430,7 @@ def main():
     if a.trials > 0:
         scenes = ['3obj', 'crowded'] if a.scene == 'both' else [a.scene]
         for sc in scenes:
-            run_benchmark(sc, a.trials, a.err)
+            run_benchmark(sc, a.trials, a.err, compare_imu=a.compare_imu)
 
 
 if __name__ == '__main__':

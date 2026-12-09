@@ -114,6 +114,42 @@ def unit(v):
     return v / n if n > 1e-9 else np.zeros_like(v)
 
 
+class ImuClutch:
+    """Relative-zero forearm IMU clutch (no magnetometer needed): snapshots (pitch, yaw) on clutch rising edge
+    and outputs a proportional 360-deg direction vector u_vec = (0, u_y, u_z) in the Mode-1 travel plane."""
+    def __init__(self, deadzone_deg=6.0, full_deg=25.0):
+        self.deadzone_deg = float(deadzone_deg)
+        self.full_deg = float(full_deg)
+        self.active = False
+        self.p0 = 0.0
+        self.y0 = 0.0
+        self.dp = 0.0
+        self.dy = 0.0
+
+    def reset(self):
+        self.active = False
+        self.dp = self.dy = 0.0
+
+    def update(self, clutch_on, pitch_deg, yaw_deg):
+        """Returns (u_vec (3,) with ||u_vec|| in [0, 1], dp_deg)."""
+        if not clutch_on:
+            self.active = False
+            self.dp = self.dy = 0.0
+            return np.zeros(3, dtype=float), 0.0
+        if not self.active:
+            self.active = True
+            self.p0 = float(pitch_deg)
+            self.y0 = float(yaw_deg)
+        dp = float(pitch_deg) - self.p0
+        dy = (float(yaw_deg) - self.y0 + 180.0) % 360.0 - 180.0
+        self.dp, self.dy = dp, dy
+        ang = float(np.hypot(dy, dp))
+        if ang <= self.deadzone_deg:
+            return np.zeros(3, dtype=float), dp
+        mag = float(np.clip((ang - self.deadzone_deg) / max(self.full_deg - self.deadzone_deg, 1e-3), 0.0, 1.0))
+        return np.array([0.0, (dy / ang) * mag, (dp / ang) * mag], dtype=float), dp
+
+
 class ModeAssist:
     def __init__(self, objects, shelves, level=0.6, zone=0.12, rule='mix', grip_cmds=False, lock_dwell='none',
                  lock_rule='none', ux_v2=False, ux_v3=False, dual_rate=False):
@@ -517,12 +553,12 @@ class ModeAssist:
         return g == self.held
 
     # ------------------------------------------------------------------ step
-    def step(self, cmd, x):
+    def step(self, cmd, x, u_vec=None):
         self._step_i += 1
         self._sync_priors()
         m0, ph0 = self.m, self.phase
         self._auto_switched = False
-        v = self._step(cmd, x)
+        v = self._step(cmd, x, u_vec=u_vec)
         if self.lowering is None and self.speed_scale != 1.0:
             v = v * float(np.clip(self.speed_scale, 0.25, 1.0))
         self._prev_cmd = cmd
@@ -550,14 +586,52 @@ class ModeAssist:
             self._v_prev = v.copy()
         return v
 
-    def _step(self, cmd, x):
+    def _step(self, cmd, x, u_vec=None):
         x = np.asarray(x, float)
+        # Explicit abort/veto gesture (e.g. WristExt "Stop!"): instant LLM override in Mode 1 or safe back-out in Mode 2
+        if cmd == 'abort':
+            self._glide_cmd, self._glide_grace = None, 0
+            if self.m == 1:
+                if self.dual_rate:
+                    if self.held is None and getattr(self.base, 'prior', None) is not None and not self.prior_overridden_obj:
+                        self.prior_tau_obj, self.prior_overridden_obj = 0.0, True
+                        self.n_override_obj += 1
+                        self.override_latency_obj = (self._step_i - self._conflict_start_obj + 1
+                                                     if self._conflict_start_obj is not None else 1)
+                    elif self.held is not None and self.shelf_prior is not None and not self.prior_overridden_shelf:
+                        self.prior_tau_shelf, self.prior_overridden_shelf = 0.0, True
+                        self.n_override_shelf += 1
+                        self.override_latency_shelf = (self._step_i - self._conflict_start_shelf + 1
+                                                       if self._conflict_start_shelf is not None else 1)
+                self.assist_off = True
+                return np.zeros(3)
+            # Mode 2: immediate safe back-out / cancel
+            cmd = 'down'
+            u_vec = None
         if self.wait_release:
             if cmd in A.DIRS and cmd not in ('left', 'right'):
                 return np.zeros(3)                      # W / S: hold still until a relax
             self.wait_release = False                   # a relax, or A / D (35.91)
-        u =np.array(A.DIRS[cmd], float) if cmd in A.DIRS else np.zeros(3)
-        moving = np.linalg.norm(u) > 0
+        u_mag = 1.0
+        if cmd == 'clutch':
+            if u_vec is not None:
+                uv = np.asarray(u_vec, float).reshape(3)
+                uv[0] = 0.0
+                n_uv = float(np.linalg.norm(uv))
+                if n_uv > 1e-6:
+                    u = uv / n_uv
+                    u_mag = float(np.clip(n_uv, 0.25, 1.0))
+                else:
+                    u = np.zeros(3)
+                    u_mag = 0.0
+            else:
+                u = np.zeros(3)
+                u_mag = 0.0
+            # In Mode 2 pick/place, holding clutch advances along +X even when IMU is near center (deadzone)
+            moving = (u_mag > 0.0) or (self.m == 2 and self.phase in ('pick', 'place'))
+        else:
+            u = np.array(A.DIRS[cmd], float) if cmd in A.DIRS else np.zeros(3)
+            moving = np.linalg.norm(u) > 0
         slow = SLOW if (self.near_shelf(x) or self.inside(x)) else 1.0
         if self.held is not None:
             self.obj[self.held] = x
@@ -594,6 +668,9 @@ class ModeAssist:
                 return np.array([-min(v_ret, (x[0] - self.x_travel) / DT), 0.0, 0.0])
         if not moving:
             self._glide_cmd, self._glide_grace = None, 0
+            if cmd == 'clutch' and self.m == 1:
+                self.armed = True
+                return np.zeros(3)                      # clutch held in IMU deadzone: hold still without premature rest-lock
             return self._rest(x)
         self.rest_n, self.armed = 0, True
         self.msg = ''
@@ -643,7 +720,7 @@ class ModeAssist:
                     cruise = 1.0 + 0.85 * conf_k * float(np.clip((d_min - 0.06) / 0.14, 0.0, 1.0))
                 else:
                     v = V_MAX * u
-            v = v * cruise
+            v = v * cruise * u_mag
             v[0] = (self.x_travel - x[0]) / DT if abs(self.x_travel - x[0]) > 1e-4 else 0.0   # stay in the plane
             v_out = v * slow
             # ux_v3: seamless predictive glide-in to Mode 2 when high-confidence goal is already aligned in y-z
@@ -690,7 +767,7 @@ class ModeAssist:
                 return np.zeros(3)
             self._to_mode1(x)
             return self._step(cmd, x)
-        fwd = cmd == 'up'
+        fwd = (cmd == 'up') or (cmd == 'clutch' and (u_vec is None or float(u_vec[2]) >= -0.65))
         if self.phase == 'pick':
             g = self.goal
             if fwd:

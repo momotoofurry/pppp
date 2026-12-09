@@ -78,6 +78,7 @@ import natural_start as NS
 import labeler as LB  # noqa: E402
 import scenes as SC  # noqa: E402
 import grip_check as GC  # noqa: E402
+import grasp_pose as GP  # noqa: E402
 
 JOINTS = [f'joint_{i}' for i in range(1, 8)]
 RD = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]], float)      # tool z forward (+x); tool x (the 2F-85 finger axis) horizontal, so the fingers close sideways on an upright object (35.64)
@@ -112,6 +113,7 @@ class Demo(Node):
         self.q = {}
         self.eff = {}
         self.world_objs = None
+        self.world_axes = None
         self.create_subscription(JointState, '/joint_states', self._on_js, 10)
         self.create_subscription(PoseArray, '/assist_world/objects', self._on_world_objs, 10)
         self.traj = self.create_publisher(JointTrajectory, '/joint_trajectory_controller/joint_trajectory', 10)
@@ -127,6 +129,10 @@ class Demo(Node):
     def _on_world_objs(self, m):
         if m.poses:
             self.world_objs = np.array([[p.position.x, p.position.y, p.position.z] for p in m.poses], float)
+            self.world_axes = np.array([
+                GP.quat_to_axis((p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w))
+                for p in m.poses
+            ], float)
 
     def max_effort(self):
         return max((abs(self.eff[j]) for j in JOINTS if j in self.eff), default=0.0)
@@ -411,6 +417,14 @@ def boardreader(listen, grip, events_path, deadman):
                             ev.flush()
                             print(f'  prior {f[2]}: {np.round(pv / pv.sum(), 2).tolist()}', flush=True)
                         continue
+                    if len(f) >= 4 and f[1] == 'imu':                 # forearm IMU stream: <ts>,imu,<pitch_deg>,<yaw_deg>
+                        try:
+                            pitch_d, yaw_d = float(f[2]), float(f[3])
+                        except ValueError:
+                            continue
+                        with lock:
+                            state['imu'] = (pitch_d, yaw_d)
+                        continue
                     if len(f) >= 4 and f[2] == 'pred':              # 35.85 heartbeat: one per board window
                         with lock:
                             state['alive'], state['hb'], state['pw'] = time.monotonic(), True, int(f[3])
@@ -499,7 +513,10 @@ def boardreader(listen, grip, events_path, deadman):
     def take_prior(kind):
         with lock:
             return state.pop('prior_' + kind, None)
-    poll.window_now, poll.send, poll.take_prior = window_now, send, take_prior
+    def get_imu():
+        with lock:
+            return state.get('imu', None)
+    poll.window_now, poll.send, poll.take_prior, poll.imu = window_now, send, take_prior, get_imu
     poll.deadman_count = lambda: state['dead']
     return poll, ev.close
 
@@ -542,6 +559,8 @@ def main():
     ap.add_argument('--scene', default='3obj', help='35.101: 3obj | crowded | crowded12 | <layout>.json (scenes.py)')
     ap.add_argument('--ux-v3', action='store_true', help='Enable smooth AI-assisted mode switching (predictive glide-in, auto-retract, velocity slew)')
     ap.add_argument('--dual-rate', action='store_true', help='Enable dual-rate LLM conflict override + sEMG uncertainty coupling (implies --ux-v3)')
+    ap.add_argument('--auto-grasp-pose', action='store_true', help='Auto-select upright/lying 2F-85 grasp Rd via PCA axis + SLERP')
+    ap.add_argument('--imu-clutch', action='store_true', help='Use forearm IMU relative-zero clutch + continuous 360-deg direction vector')
     ap.add_argument('--control', default='assist', choices=['assist', 'manual'],
                     help='assist = ModeAssist (default); manual = ManualControl baseline (E switches mode)')
     ap.add_argument('--grip-open-pos', type=float, default=0.0,
@@ -699,6 +718,9 @@ def main():
     n_guard = 0
     n_track, track_n, track_hold, e_max = 0, 0, False, 0.0      # 35.92 tracking check
     smoother = SM.VelocitySmoother(acc_max=a.acc_max, stop_dec=a.stop_dec)
+    imu_clutch = M.ImuClutch()
+    rd_cur = RD.copy()
+    auto_gp = bool(a.auto_grasp_pose or a.dual_rate)
     n_sub = max(1, int(round(A.DT * a.ctrl_hz)))
     sub_dt = A.DT / n_sub
     # 35.89: + shelf; 35.92: + track_err, wall (unix s at the step start: loop stalls show as gaps)
@@ -810,7 +832,18 @@ def main():
                     lab_w[lab.k] = poll.window_now()
             h0 = getattr(sa, 'held', None)
             obj_before = sa.obj.copy() if isinstance(sa, M.ModeAssist) else None
-            v = sa.step(cmd if cmd != 'rest' else None, x)
+            u_vec = None
+            if a.imu_clutch and a.mode == 'board' and isinstance(sa, M.ModeAssist):
+                imu_ang = poll.imu()
+                if cmd in ('up', 'clutch'):
+                    cmd = 'clutch'
+                    if imu_ang is not None:
+                        u_vec, _ = imu_clutch.update(True, imu_ang[0], imu_ang[1])
+                else:
+                    imu_clutch.update(False, 0.0, 0.0)
+                    if cmd == 'down':
+                        cmd = 'abort'
+            v = sa.step(cmd if cmd != 'rest' else None, x, u_vec=u_vec) if isinstance(sa, M.ModeAssist) else sa.step(cmd if cmd != 'rest' else None, x)
             h1 = getattr(sa, 'held', None)
             if h0 is None and h1 is not None:
                 tevent(k, 'grasp', h1)
@@ -901,6 +934,13 @@ def main():
                     track_hold, track_n = False, 0
                 smoother.reset()
                 v = np.zeros(3)
+            # Target grasp orientation Rd (auto upright/lying PCA pose during Mode-2 pick, smooth SLERP back in Mode 1)
+            rd_tgt = RD
+            if (auto_gp and isinstance(sa, M.ModeAssist) and sa.m == 2 and sa.phase == 'pick'
+                    and sa.goal is not None and n.world_axes is not None and sa.goal < len(n.world_axes)):
+                gp = GP.select_grasp_pose(sa.obj[sa.goal], n.world_axes[sa.goal], shelves=SHELVES, default_rd=RD)
+                if gp['feasible']:
+                    rd_tgt = gp['Rd']
             # Sub-stepped smooth velocity ramp (e.g. 50 Hz) -> IK -> JointTrajectory
             for si in range(n_sub):
                 vs = smoother.step(v, sub_dt)
@@ -908,7 +948,8 @@ def main():
                 if hit and si == 0:
                     n_guard += 1
                 q_prev = q.copy()
-                q = kin.ik_step(q, vs, RD, sub_dt, posture=True, q_rest=q_rest)
+                rd_cur = GP.slerp_rot(rd_cur, rd_tgt, max_rad=1.2 * sub_dt) if auto_gp else RD
+                q = kin.ik_step(q, vs, rd_cur, sub_dt, posture=True, q_rest=q_rest)
                 qd = (q - q_prev) / sub_dt if a.vel else None
                 n.send(rebase(q, n.joints()), sub_dt * a.seg, qd)
                 if si + 1 < n_sub:
