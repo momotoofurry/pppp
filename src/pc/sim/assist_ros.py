@@ -442,7 +442,7 @@ def boardreader(listen, grip, events_path, deadman):
                         c.sendall(f'ack,{f[0]}\n'.encode('ascii'))
                     except OSError:
                         pass
-                    if cmd in ('up', 'down', 'left', 'right'):
+                    if cmd in ('up', 'down', 'left', 'right', 'clutch', 'abort'):
                         applied = cmd
                     elif cmd == 'none':
                         applied = 'rest'
