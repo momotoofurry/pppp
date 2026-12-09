@@ -85,3 +85,39 @@
 請整理這次做了什麼：改了哪些檔案、commit 的雜湊、還沒做完的事、需要我決定的事。
 把新的決定或進度寫進 claude/memory/（照現有格式，並更新 MEMORY.md 的索引），然後 commit。
 ```
+
+## 8. 論文文獻搜尋（2026-12 更新：雙速語意—神經共享自主架構）
+
+適用於 Claude／GPT／Gemini（含 Deep Research）做文獻盤點、確認新穎性空白與補齊論文引用。
+
+```
+請針對我的碩論最新定案方向進行系統性文獻搜尋，產出一份結構化文獻整理（比照 docs/literature/文獻搜尋_2026-11-13.md 的嚴謹格式）。
+
+【我的研究定案摘要】
+- 目標族群：生醫／化學實驗室、無塵室或無接觸隔離作業區的健康操作員（戴手套防汙染不可碰搖桿螢幕、班次間頻繁穿脫、多品項層架取放；Discussion 再預留延伸至上肢失能輔具）。
+- 系統架構（Walk-Up-and-Use Dual-Rate Semantic-Neuromotor Shared Autonomy）：
+  1. 前端穿戴（快迴路 <50 ms）：4-ch 前臂 sEMG（STM32H753 片上 Centered Log-Euclidean 跨穿戴／跨姿勢自校準，靜態 RAM < 100 KB）＋ 1 顆前臂 IMU 相對歸零離合（防 Midas Touch，360° 連續指向；5 類直覺手勢：Pinch 離合 / Fist 夾 / HandOpen 放 / WristExt 否決退回 / Rest 煞停）。
+  2. 高層語意（慢迴路 1–3 s）：LLM Structured JSON 輸出多物件與空架機率分布先驗（含雙瓶歧義均分）。
+  3. 核心融合層（C2）：信心門控之對數先驗退火（高信心 sEMG 偏離時 200–400 ms 平滑覆寫錯誤 LLM 先驗，低信心跨穿戴雜訊不誤毀有效先驗；Mode 2 100 ms 即時中止覆寫；不確定性耦合預測滑入閘門與無感雙模式 0 碰撞控制）。
+  4. 無標記感知與自動抓取：腕部 RGB-D 純深度聚類（免 AprilTag、免 GPU）＋ 3D PCA 主軸估計，依層板淨空與 Kinova Gen3 可達範圍自動切換直立側夾 / 桌面俯抓 / 遠架斜俯 / 架內斜俯夾（Robotiq 2F-85）並以 SO(3) SLERP 平滑轉腕。
+
+【請分 5 大主題搜尋（優先 2023–2026 頂會／期刊：IEEE RA-L, T-RO, TNSRE, TBME, ICRA, IROS, RSS, JNER, CHI, Nature 系列）】
+1. 新穎性威脅與跨穿戴／跨姿勢 sEMG 自校準：
+   - 追蹤 Campbell et al. (2024) CIIL (doi:10.1186/s12984-024-01355-4) 之後的最新引用與續作。
+   - 搜尋 <=4 通道、Riemannian / Log-Euclidean、MCU 邊緣部署（STM32 / Cortex-M）、跨穿戴（cross-donning / electrode shift）＋ 抬臂肢體姿勢效應（limb-position effect）之免重錄線上自校準。
+2. LLM / 語意先驗 × 即時生理／肌電覆寫共享自主（核心賣點檢核）：
+   - 搜尋「LLM / language-guided robot manipulation + shared autonomy + human override / conflict resolution / ambiguity / uncertainty-aware blending」。
+   - 特別查明：是否已有論文將穿戴式 sEMG 作為 LLM 機械臂的毫秒級安全覆寫與控制權（agency）介面？
+3. 少通道 sEMG ＋ 前臂 IMU 離合器控制多自由度機械臂：
+   - 搜尋「sEMG + IMU」「relative clutching / Midas touch」「contactless / sterile / hands-free teleoperation」「Kinova / 7-DoF」。
+   - 記錄手勢類別數、通道數消融（2/3/4/8 ch）、受試者人數、與主觀指標（NASA-TLX、SUS、Perceived Agency & Trust）。
+4. 腕部 RGB-D 無標記輕量抓取姿態（直立＋躺姿＋層架受限空間）：
+   - 搜尋免標記、免重型深度網路之點雲 PCA / OBB 抓取姿態選擇，特別關注層架夾層（shelf ceiling clearance）之 top-down vs pitched-pinch 策略。
+5. 實機驗證基準與指標定義：
+   - 整理各篇之驗證層級（必須明確標註「實機」「模擬」或「虛擬環境」）、任務成功率、碰撞數、覆寫延遲（override latency）、休息誤觸率（false activation/min）、軌跡頓挫（jerk）、以及健康受試者實驗規模與安全規範。
+
+【嚴格輸出與誠實規則（務必遵守）】
+- 每篇必附：完整作者、年份、期刊／會議、DOI 或連結、同儕審查與否、驗證層級（實機／模擬／虛擬環境）、與本碩論之差異與威脅程度（高／中／低）。
+- 嚴格標記資料來源：「（全文）」「（摘要）」「【未確認】」；沒打開原文就明說，絕不捏造 DOI、作者或實驗數字。
+- 最後請總結：(1) 我們這套架構目前最不可替代的 3 個研究空白（Gap）；(2) 論文實驗最該引用的 5–8 篇核心基準文獻與指標定義。
+```
