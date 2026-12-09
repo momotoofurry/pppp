@@ -1,109 +1,120 @@
-# 在微控制器上每次配戴自我校正的肌電介面，與輔助機械臂
+# 隨戴即用邊緣肌電與語意雙速共享自主機械臂系統
 
-碩士論文研究的程式、韌體、實驗工具和研究紀錄（2026-10 ～ 2026-11）。
+**Walk-Up-and-Use Dual-Rate Semantic-Neuromotor Shared Autonomy for 7-DoF Manipulation**
 
-**一句話**：sEMG 手勢介面每天重新戴上就會變不準。這個專案讓 STM32H753 上的分類器每次只做幾秒的校正，把歷次配戴累積起來，並在操作輔助機械臂（Kinova Gen3）時，用任務完成後確認的標籤持續更新模型。
+碩士論文研究之完整原始碼、STM32H753 韌體、ROS 2 / Gazebo 模擬環境、實驗室工具與研究紀錄（NYCU BMA Lab，2026-10 ～ 2026-12）。
 
-> 第一次來？先讀 [`docs/接手指南.md`](docs/接手指南.md)：研究做到哪裡、先跑什麼、哪些試過沒用、哪些坑要避開。
->
-> 作者自己換電腦或換帳號：[`docs/接續工作指南.md`](docs/接續工作指南.md)（環境、資料、目前進度、Claude 的工作記憶 `claude/memory/`）。
+**一句話定位**：針對**生醫／化學實驗室與無接觸隔離作業區的健康操作員**（戴手套防汙染不可觸碰搖桿螢幕、班次間頻繁穿脫感測器），結合 **4 通道 STM32 跨穿戴／跨姿勢自校準 sEMG**、**前臂 1-ch IMU 相對歸零離合（360° 指向）**、**慢迴路 LLM 語意先驗**、與 **免 AprilTag 腕部深度 PCA 自動躺姿抓取**，實現零碰撞、低負荷、且能於 200–400 ms 內零頓挫覆寫錯誤 AI 的 7-DoF 機械臂共享自主操控。*(架構亦可自然延伸至上肢失能輔具應用。)*
+
+> - 最新研究藍圖（2026-12 定案）：[`docs/design/RESEARCH_BLUEPRINT_2026-12.md`](docs/design/RESEARCH_BLUEPRINT_2026-12.md)
+> - 系統分層細節：[`ARCHITECTURE.md`](ARCHITECTURE.md)
+> - 第一次接手 / 換機續做：[`docs/接手指南.md`](docs/接手指南.md)、[`docs/接續工作指南.md`](docs/接續工作指南.md)、[`docs/AI提示範本.md`](docs/AI提示範本.md)
+
+---
+
+## 系統全貌（雙速語意—神經共享自主架構）
 
 ```mermaid
 flowchart LR
-    T["Delsys Trigno<br/>4 sEMG sensors, 2 kHz"] -->|TCP| B["PC: TrignoBridge<br/>forwards raw samples only"]
-    B -->|"UART 921600"| M["STM32H753<br/>features, z-score,<br/>shrinkage LDA, decision"]
-    M -->|"commands + heartbeat"| B
-    B -->|UDP| R["udp_tcp_relay"]
-    R -->|TCP| A["ROS 2: assist_ros<br/>two modes, intent lock,<br/>safety layer"]
-    A -->|"joint trajectory"| K["Kinova Gen3<br/>+ Robotiq 2F-85"]
-    A -.->|"task-confirmed labels"| R
-    R -.-> B
-    B -.->|"label ranges"| M
-    B -.->|"MQTT (tools/emg-iot)"| G["TimescaleDB + Grafana<br/>signal-quality alerts"]
+    V["自然語言 / 語音"] --> LLM["LLM 語意先驗節點 (慢迴路 1-3 s)<br/>llm_prior_node.py"]
+    T["4-ch sEMG (2 kHz)"] --> MCU["STM32H753 邊緣解碼與自校準 (快迴路 <50 ms)<br/>rt_lda.c RTL_ONLINE_R4=1"]
+    IMU["前臂 1-ch IMU"] --> CL["相對歸零離合器 (360° 連續指向)<br/>modes.py ImuClutch"]
+    RGBD["腕部 RGB-D 相機"] --> VIS["免 AprilTag 純深度聚類 + 3D PCA 躺姿姿態<br/>vision_depth_cluster_ros.py + grasp_pose.py"]
+
+    LLM -->|"目標與空架機率先驗"| SA["平滑共享自主融合層 (C2 衝突覆寫 + ux_v3)<br/>modes.py + assist_ros.py"]
+    MCU -->|"5 類直覺手勢 + 信心度"| SA
+    CL -->|"連續方向向量 u_vec"| SA
+    VIS -->|"3D 中心 + PCA 主軸 / SLERP Rd"| SA
+
+    SA -->|"JointTrajectory + 2F-85"| K["Kinova Gen3 7-DoF<br/>+ Robotiq 2F-85"]
+    SA -.->|"任務確認回溯標籤 (Hindsight)"| MCU
 ```
 
-## 實測指標
+---
 
-| 指標 | 數值 | 怎麼量的 | report |
-|---|---|---|---|
-| PC 送出視窗 → 收到板子的分類結果 | P50 6.70 ms、P95 7.20 ms、P99 7.38 ms | 板子實測（FreeRTOS 版，含學習 task 滿載的壓力測試），PC 時鐘，含 UART 傳輸 | 35.37 |
-| 用標籤更新模型（收縮 LDA 重解） | 3.9 ms（任務標籤一次 4.7 ms，在低優先 task，分類延遲不變） | 板子實測，480 MHz | 35.23、35.37 |
-| 板子和 PC 參考實作 | 預測**逐視窗相同** | 同一份 C 程式、同一份資料 | 35.13–35.14、35.39 |
-| 韌體 | Flash 映像 26,056 bytes；靜態 RAM 370,220 bytes（512 KB 的 70.6 %，含 256 個視窗的標籤緩衝） | linker 輸出，可從 `firmware/` 逐位元重建 | 35.102 |
-| 每次配戴一輪短校正的效果 | 下一次配戴 47.4 %，不校正 37.2 % | NinaPro DB6：10 人、7 種抓握＋休息共 8 類、8 顆等距環狀電極（不是貼目標肌肉）、每類只有 1 次提示 | 35.38 |
-| S7 手勢組（作者本人，兩次配戴） | 離線視窗準確率 82.6 %（取對數的前端 86.2 %，待確認） | 7 類（4 個手腕方向、握拳、張開、休息）、4 顆貼目標肌肉、每類 2 輪提示；只有 1 人，而且是作者本人 | 35.80、35.97 |
-| 控制層轉送 | 來回 1.0 ms | relay 的 ack | 35.85 |
-| 閉迴路拿取放置（模擬：真韌體＋真實錄音） | 成功 99.8 %、每次約 54 s（擁擠場景） | 400 個試驗；模擬的使用者照指令操作 | 35.100 |
+## 關鍵實測與基準指標（1 KB = 1024 B）
 
-**怎麼讀這張表**：三個準確率量的是不同的東西，不能直接比。
-- DB6 的 47.4 % 是公開資料裡較難的設定：8 類抓握、電極等距環繞而不是對準肌肉、每類只校正一次。
-- S7 的 82.6 % 是類別較少、電極對準目標肌肉的設定，而且只有作者一人，可能有「作者知道系統怎麼運作」的偏差，要由其他受試者驗證（要先通過 IRB）。
-- 99.8 % 是**系統層級**的任務成功率：分類器每個視窗只有約八成準，靠控制層（連續 5 個視窗才成立、出力閘門、意圖鎖定、兩種模式）把它變成可靠的動作。這正是 RQ1（分類器）和 RQ4（系統）的分工。
+### 2026-12 升級架構驗證（模擬與真實跨日 T00 sEMG 閉環）
 
-**實機 Kinova 還沒做**，但上實機前已經完成：
-- 用真韌體的閉迴路模擬（`src/assist/closed_loop_fw.py`）；
-- Gazebo 全系統彩排、實機 launch 的假硬體測試、故障注入（掉封包、斷線、控制器停止；`src/pc/s7_test/`）；
-- 試驗紀錄程式和演練（35.101）。
+| 模組 / 項目 | 實測數值 | 驗證條件 | 程式碼 |
+| :--- | :--- | :--- | :--- |
+| **STM32 邊緣跨穿戴 (`RTL_ONLINE_R4=1`)** | 重訓加速 **40.8×**；核心靜態 RAM 降至 **96.81 KB**（省 55.4%）；全量準確率 **98.15%**；休息誤觸 **0.94 → 0.73 / min** | `T00_d1_S / d2_S` 全量 13,775 窗真實資料 + Cortex-M7 靜態分析 | `src/c/rt_lda.c` |
+| **免 AprilTag 腕部深度聚類** | 推論 **2.57 ms / 幀**（OpenCV C++ 向量化快 14.5×）；3D 定位誤差 **9.57–12.45 mm**；躺姿 PCA 主軸誤差 **3.4°–5.1°** | Gazebo 1280×720 RGB-D + 站／躺圓柱自測 | `src/pc/sim/vision_depth_cluster_ros.py` |
+| **直立／躺姿自動夾爪姿態 `Rd` + SLERP** | 7 種姿態（`side_upright` / `top_down` / `pitched_top` / `side_longitudinal` / `pitched_pinch`）Kinova Gen3 IK **0.00 mm、0.00°** 誤差 | 7-DoF 運動學與關節限位裕度自測（40.6°–87.5°） | `src/assist/grasp_pose.py` |
+| **真實跨日 4-ch `RTL_ONLINE_R4` 閉環（Exp 3 / 4）** | **2,400 / 2,400 試次 100.0% 成功、滿架誤鎖 0.00**；100% 錯先驗 Held-out 誤鎖降 **24–25%**（物件誤鎖降 **43–100%**）、回溯標註誤差降 **42–71%** | Docker `rf-emg`，`T00_d1_G / d2_G` 6 物件擁擠場景（每組 400 試次） | `src/assist/closed_loop_fw.py` |
+| **前臂 IMU 相對離合 360° vs 離散 4 方向** | 4,000 試次 **100.0% 成功、0 碰撞**；對先驗誤覆寫 **11–17% → 0%**；錯先驗覆寫 **200–400 ms**；Jerk 降 **18–20%**；肌電出力步數降 **18–22%** | `3obj` 與 `crowded` 配對壓測（EMG 窗誤差 0.10） | `src/assist/dual_rate_bench.py` |
 
-設計和工具見 `lab_kit/實驗設計_Kinova實機.md`。
+### 2026-11 凍結基線與板端實測（`rtl_task_s7f`，詳見 `report.md` 第 35 節）
 
-## 研究問題
+| 指標 | 數值 | 說明 / 來源 |
+| :--- | :--- | :--- |
+| PC 送窗 → STM32 回傳分類延遲 | P50 **6.70 ms**、P95 **7.20 ms**、P99 **7.38 ms** | 板端 FreeRTOS 壓力測試（含 UART 921600，`report.md` 35.37） |
+| 板上收縮 LDA 重解耗時 | **3.9 ms**（任務標籤更新 4.7 ms，低優先 task 不影響推論） | STM32H753 480 MHz 實測（35.23、35.37） |
+| 板端 vs PC C99 參考實作 | 預測**逐視窗位元一致** | 同一份 `src/c/`（35.13–35.14、35.39） |
+| 凍結版韌體用量 (`rtl_task_s7f`) | Flash 26,056 B；靜態 RAM 370,220 B（512 KB 之 70.6%） | linker 輸出，可自 `firmware/` 逐位元重建（35.102） |
+| 控制層 UDP↔TCP 轉送來回時間 | **1.0 ms** | `udp_tcp_relay.py` ack 實測（35.85） |
 
-| | 問題 | 主要結果在 |
-|---|---|---|
-| RQ1 | 跨天累積：把每次配戴的校正存成充分統計量累積在 MCU 上，能不能比只用當天的校正更準？ | report 35.9–35.16、35.51、35.53、35.76 |
-| RQ2 | 任務確認的標籤：輔助機械臂完成任務後回頭確認的標籤有多可靠、能帶來多少增益？ | report 35.17–35.27、35.55–35.56、35.65–35.71、35.83 |
-| RQ3 | 可部署性：分類、校正、用標籤更新能不能在 MCU 上即時跑，而且和 PC 參考逐位元相同？ | report 35.10–35.14、35.22–35.25、35.36–35.39 |
-| RQ4 | 應用：分類器不完美時，配合輔助控制能不能安全完成拿取和放置？ | report 35.57–35.72、35.82–35.101 |
+*(註：實體 Kinova Gen3 7-DoF 上機驗證排定於階段二進行，事前已完成假硬體測試、故障注入、Gazebo 彩排與試驗流程腳本 `lab_kit/SOP_Kinova實機.md`。)*
 
-## 系統細節
+---
 
-最上面的流程圖是全貌；每一層做什麼、為什麼這樣設計、防護設計做了哪些、還缺哪些，見 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
+## 資料夾結構導覽
 
-## 資料夾
+| 路徑 | 內容說明 |
+| :--- | :--- |
+| `src/c/` | STM32H753 邊緣 C99 核心（特徵擷取、Centered Log-Euclidean `RTL_ONLINE_R4`、收縮 LDA、`rt_lda.c` 即時迴圈、通訊協定） |
+| `firmware/` | STM32CubeMX + CMake 韌體專案與可重現建置腳本（[`firmware/README.md`](firmware/README.md)） |
+| `src/assist/` | 共享自主核心：`modes.py`（`ux_v3` + C2 雙速衝突覆寫 + `ImuClutch`）、`grasp_pose.py`（3D PCA 站／躺姿自動 `Rd` + SLERP）、`kin.py`（Gen3 7-DoF IK）、`labeler.py`、`closed_loop_fw.py`、`dual_rate_bench.py` |
+| `src/pc/` | Windows 端橋接與實驗面板：`TrignoBridge.cs`、`udp_tcp_relay.py`（透明轉送 EMG / IMU / LLM 先驗）、`TaskScreen.cs`、`ExperimentPanel.cs` |
+| `src/pc/sim/` | ROS 2 Humble / Gazebo 節點：`assist_ros.py`（實機共用）、`vision_depth_cluster_ros.py`（免標記深度聚類 + PCA）、`llm_prior_node.py`（Gemini Structured JSON + 離線備援）、`imu_mouse_pad.py`（滑鼠模擬 IMU 控制板）、`make_world.py`、`assist_world_crowded12.world`（0 AprilTag 6 瓶場景） |
+| `src/pc/s7_test/` | 上機前演練、故障注入（掉封包／斷線）與迴圈抖動檢查 |
+| `lab_kit/` | 實驗室 SOP 與受試者實驗設計（`SOP_自我測試.md`、`SOP_Kinova實機.md`） |
+| `tools/` | `emg-iot/`（MQTT → TimescaleDB → Grafana 訊號品質告警）與 `local-monitor/`（本地 Ollama 只讀監看） |
+| `docs/` | 研究藍圖（`docs/design/`）、接手與續作指南、AI 提示範本、論文初稿、文獻整理與早期隨機森林歷史文件（`docs/history/`） |
+| `report.md` & `results/` | 依時間序記錄之完整實驗紀錄正本與原始數據（CSV / TXT） |
+| `docker/` | 科學分析容器 `rf-emg:latest`（固定版本 Python 3.12、gcc、arm-none-eabi-gcc） |
 
-| 位置 | 內容 |
-|---|---|
-| `src/c/` | MCU 上的 C 程式（特徵、收縮 LDA、即時迴圈 `rt_lda.c`、決策、通訊協定）；PC 上用同一份程式驗證 |
-| `firmware/` | STM32 專案（CubeMX＋CMake）和建置腳本；可以逐位元重建板子上的韌體（[`firmware/README.md`](firmware/README.md)） |
-| `src/*.py` | 分析和模擬（公開資料、自我測試、閉迴路模擬），每支檔案開頭的說明寫了對應的 report 節次 |
-| `src/assist/` | 輔助控制（`modes.py` 兩種模式、`assist.py`、`labeler.py` 事後標籤）、閉迴路模擬（`closed_loop_fw.py` 用真韌體）和測試 |
-| `src/pc/` | 實驗室電腦的工具：`TrignoBridge.cs`、`TaskScreen.cs`、`ExperimentPanel.cs`、`udp_tcp_relay.py` 等 |
-| `src/pc/sim/` | ROS 2 / Gazebo：`assist_ros.py`（實機也用這支）、`kinova_trials.py`（實機試驗紀錄） |
-| `src/pc/s7_test/` | 演練和檢查腳本（Gazebo 彩排、故障注入、時間穩定性） |
-| `lab_kit/` | 實驗室用的操作程序：`SOP_自我測試.md`、`SOP_Kinova實機.md`、`實驗設計_Kinova實機.md` |
-| `tools/emg-iot/` | 副專案：MQTT → TimescaleDB → Grafana 的訊號品質監控 |
-| `tools/local-monitor/` | 本地 AI 監看：規則偵測異常，本機 LLM（Ollama）寫成中文說明；只讀紀錄、不送指令 |
-| `docs/` | 接手指南、接續工作指南、論文初稿、計畫書與簡報、設計筆記、文獻與讀書筆記、IRB 草稿、資料取得方式、report 索引、早期路線的文件 |
-| `claude/memory/` | Claude Code 的工作記憶：作者的偏好、規則、決定、進行中的工作 |
-| `report.md` | **研究紀錄的正本**：每個實驗的做法、判準、數字、結果檔，依時間排列（第 35 節是現在的主線） |
-| `results/` | 每個 report 節次的輸出（CSV、文字報告） |
-| `docker/` | 分析用的 Docker 環境（Python 3.12.3 和固定版本的套件、gcc、arm-none-eabi-gcc） |
+---
 
-## 快速開始（不需要任何硬體）
+## 快速開始（零硬體離線驗證與互動試玩）
 
-在 WSL2 / Linux：
-
+### 1. 執行全套無硬體自測（僅需 Python 3 + NumPy + OpenCV）
 ```bash
-git clone https://github.com/momotoofurry/pppp.git ~/emg && cd ~/emg
-docker/run.sh build                      # 建分析用的映像檔（一次）
-cd src/assist && for t in modes_test modes_assist_test labeler_test lockrule_test; do python3 $t.py | tail -1; done
-python3 ../pc/sim/kinova_trials_test.py | tail -1
+git clone git@github.com:momotoofurry/pppp.git ~/model-leaf && cd ~/model-leaf
+
+# 共享自主 0 碰撞回歸 + C2 雙速覆寫與 IMU 單元測試
+python3 src/assist/modes_test.py | tail -n 2
+python3 src/assist/modes_assist_test.py | tail -n 1
+python3 src/assist/dual_rate_bench.py --unit-test --trials 0
+
+# 直立 / 躺姿 3D PCA 抓取姿態 + Kinova Gen3 IK + 無標記深度聚類 + LLM 先驗 + 滑鼠 IMU 協定
+python3 src/assist/grasp_pose.py --self-test
+python3 src/pc/sim/vision_depth_cluster_ros.py --self-test
+python3 src/pc/sim/llm_prior_node.py --self-test
+python3 src/pc/sim/imu_mouse_pad.py --self-test
 ```
 
-輔助控制的測試只需要 numpy。要跑閉迴路模擬或分析，需要資料（[`docs/資料.md`](docs/資料.md)）。
+### 2. 配對基準測試（離散 sEMG vs IMU+sEMG 360°）
+```bash
+python3 src/assist/dual_rate_bench.py --compare-imu --trials 200 --scene both
+```
 
-## 訊號品質監控（tools/emg-iot）
+### 3. 互動式 RViz / Gazebo 滑鼠模擬 IMU + Pinch 試玩（WSL2 ROS 2 Humble）
+開 3 個終端機：
+```bash
+# 終端機 1：啟動 Kinova Gen3 + 2F-85 模擬（RViz；完整物理可改跑 gen3_gazebo.sh）
+bash src/pc/sim/gen3_sim.sh
 
-邊緣節點每 100 ms 送一筆訊號品質（各通道 RMS、60 Hz 干擾量、預測、標籤）到 MQTT；後端驗證格式、偵測掉包，寫進 TimescaleDB，Grafana 顯示漂移並發出告警。告警規則來自研究發現：60 Hz 市電干擾是間歇的，常在受試者「放鬆」時出現，整段平均看不出來，但會讓模型把干擾學成「放鬆」（report 35.97）。用 Docker Compose 一行啟動，見 [`tools/emg-iot/README.md`](tools/emg-iot/README.md)。
+# 終端機 2：啟動雙速共享自主控制器（6 瓶場景可將 3obj 換成 crowded12）
+source /opt/ros/humble/setup.bash
+python3 src/pc/sim/assist_ros.py board --scene 3obj --dual-rate --imu-clutch --grip gripper --lock-rule intent
 
-## 研究的方法慣例
+# 終端機 3：啟動滑鼠模擬前臂 IMU + Pinch 離合控制板（左鍵按住拖曳=Pinch+IMU、右鍵=否決、C=夾、O=放、1-6=模擬 LLM 先驗）
+python3 src/pc/sim/imu_mouse_pad.py --scene 3obj
+```
 
-- **判準先寫、再跑**：每個要下結論的實驗，判準都在算結果之前寫好並 commit（例如 `results/structure_97/PREREG_R16.md`）。沒通過的結果照樣寫進 report。
-- **凍結**：錄資料前凍結的韌體和判準，錄的時候不改（現在的板子是 `rtl_task_s7f`，git tag 同名）。
-- 大小一律 1 KB = 1024 bytes。
-- report 每一節寫清楚：為什麼做、怎麼做、數字、結果檔、限制。
+---
 
-## 歷史
-
-這個 repo 一開始是重現並壓縮「自我校正隨機森林」（Jiang 等，2024；上游 `self-calibrating-rf`），目標是放進 MCU（report 第 1–34 節）。外部資料驗證發現免標籤自我校正沒有確認的增益，而短時有標籤校正就有大部分的效果（report 24、35.3、35.16），之後改成現在的收縮 LDA＋任務標籤路線（report 35）。早期的 README、架構、實驗計畫放在 [`docs/history/`](docs/history/)。
+## 研究慣例與歷史脈絡
+- **判準先寫、再跑**：所有統計結論皆先寫預註冊判準再跑數據；容量換算一律 **1 KB = 1024 B**。
+- **版本演進**：早期（`report.md` 第 1–34 節）重現並壓縮自我校正隨機森林（Jiang et al., 2024），外部驗證後轉為收縮 LDA ＋ 任務回溯標籤主線（第 35 節），並於 2026-12 升級為 Centered Log-Euclidean 4-ch 跨穿戴自校準 × 前臂 IMU 離合 × LLM 語意覆寫共享自主 × 無標記 3D PCA 躺姿抓取之完整閉環架構。早期歷史文件完整保留於 [`docs/history/`](docs/history/)。

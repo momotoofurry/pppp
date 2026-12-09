@@ -8,3 +8,12 @@ firmware/stm32h753/emg/
 out_fw/
 out_s7f/
 src/pc/sim/assist_world.world
+assist_ros.csv
+task_events.csv
+board_events.csv
+relay_rtt.csv
+results/dual_rate_c2/
+results/selftest_T00/*_tmp_*
+results/selftest_T00/closed_loop_fw*ux_v*.csv
+results/selftest_T00/closed_loop_fw*ux_v*.txt
+results/selftest_T00/closed_loop_fw_trials_s7*_1202.csv
