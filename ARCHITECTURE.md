@@ -64,20 +64,17 @@
 - PC 送出完成一個視窗的封包 → 收到板子的結果：P50 6.70 ms、P95 7.20 ms、P99 7.38 ms；偶發的 10–25 ms 長尾在裸機版也有，最可能來自 Windows／USB（35.37）。
 - 控制層 relay 的來回時間 1.0 ms（35.85）。
 
-## 4. 2026-12 架構升級（雙速語意—神經共享自主 × 前臂 IMU × 無標記躺姿抓取）
+## 4. 2026-12 實作進展與探索性原型（區分已預先登錄主線 vs 實驗原型）
 
-在維持第 1–3 節之低延遲 MCU 邊緣推論與 2-Mode 0 碰撞安全核基礎上，2026-12 新增四項核心升級（詳見 [`docs/design/RESEARCH_BLUEPRINT_2026-12.md`](docs/design/RESEARCH_BLUEPRINT_2026-12.md)）：
+### 4.1 已預先登錄並燒錄驗證之主線升級：`s7_4ch_r20`（`report.md` 35.110–35.113）
+- **原生 4 通道 50 維特徵**：整合 R16（40D 對數振幅 RMS/MAV/WL）＋ R20（`src/c/riemann4.c` 4×4 AIRM 黎曼幾何平均與 10D 切空間投影）＋ `RTL_HIST=600` 窗 seqlock 環狀緩衝＋ R19 60 Hz 防毒化閘門。
+- **實機量測**：Flash 34.05 KB、AXI RAM 305.87 KB；NUCLEO-H753ZI 2 kHz 實速重播 1,000/1,000 窗與 PC **100.000% 逐位元一致**，端到端分類中位延遲 **5.95 ms**（P99 6.76 ms），450 窗 AIRM＋LDA 擬合 **378.88 ms**（待擴充 `learn_task` stack 至 4 KB）。
 
-1. **片上 Centered Log-Euclidean (`RTL_ONLINE_R4=1`)**：於 `src/c/rt_lda.c` 新增 opt-in 線上對數歐氏中心化模式，重訓加速 40.8×、核心靜態 RAM 降至 96.81 KB（省 55.4%），全量 13,775 窗準確率 98.15% 零掉點、休息誤觸 0.94 → 0.73 / min。
-2. **雙速語意—神經衝突覆寫與不確定性耦合 (`modes.py --dual-rate`)**：
-   - 慢迴路：`src/pc/sim/llm_prior_node.py`（Gemini Structured JSON + 離線雙語備援）透過 UDP 送出 `prior,obj,...` 與 `prior,shelf,...`（含相似瓶罐歧義均分）。
-   - 快迴路：信心門控對數先驗退火 $p_{\text{eff}}(g;\tau) \propto p_{\text{LLM}}(g)^\tau$；高信心 sEMG 偏離時於 200–400 ms 平滑覆寫錯誤先驗（Mode 2 中止 100 ms 清除），低信心跨穿戴雜訊則保護有效先驗；並以 `CONF_GLIDE_MIN = 0.55` 耦合 `ux_v3` 預測滑入與巡航加速。
-3. **前臂 1-ch IMU 相對歸零離合 (`modes.py ImuClutch` + `assist_ros.py --imu-clutch`)**：
-   - `udp_tcp_relay.py` 透明轉送 `imu,<pitch_deg>,<yaw_deg>`（可來自 Delsys Trigno Port 50044 或 Xsens MTw）。
-   - 5 類直覺手勢：`Pinch`（離合器＋對準後前進）、`Fist`（夾）、`HandOpen`（放）、`WristExt`（100 ms 否決／中止退回）、`Rest`（斷開煞停防 Midas Touch）。互動式桌機試玩工具見 `src/pc/sim/imu_mouse_pad.py`。
-4. **免 AprilTag 腕部 RGB-D 深度聚類 ＋ 3D PCA 躺姿自動抓取 (`vision_depth_cluster_ros.py` + `grasp_pose.py`)**：
-   - OpenCV C++ 向量化深度聚類（2.57 ms/幀）同步估計物體 3D PCA 主軸並發布於 `PoseArray.orientation`。
-   - `assist_ros.py --auto-grasp-pose` 依主軸方向、層架上方淨空與 Kinova Gen3 可達範圍自動選擇 5 種姿態（`side_upright`、`top_down`、`pitched_top`、`side_longitudinal`、`pitched_pinch`），以 SO(3) SLERP 平滑轉腕。
+### 4.2 探索性原型（opt-in，待實機 Go/No-Go 與真人實驗驗證，非既有主線宣稱）
+1. **`RTL_ONLINE_R4=1` 編譯消融選項（預設關閉）**：於單位矩陣取切空間並扣 session 平均；因後方仍有 z-score，代數上等價於移除 AIRM 同餘對齊，**僅供與預先登錄 R20 做消融對照，不取代 R20**。
+2. **雙速語意先驗與衝突覆寫原型（`llm_prior_node.py`、`modes.py --dual-rate`）**：慢迴路 Gemini Structured JSON 先驗 × 快迴路信心門控對數先驗退火覆寫；目前僅經軟體與合成模擬器測試。
+3. **前臂 IMU 相對歸零離合原型（`modes.py ImuClutch`、`assist_ros.py --imu-clutch`、`imu_mouse_pad.py`）**：`udp_tcp_relay.py` 透明轉送 `imu,<pitch>,<yaw>`；實機待確認 Delsys Avanti `50044` 是否有 IMU 或改用實驗室 Xsens MTw，以及實錄 5 類同構手勢分離度。
+4. **免 AprilTag 腕部深度聚類與 3D PCA 躺姿姿態（`vision_depth_cluster_ros.py`、`grasp_pose.py`）**：於 Gazebo 完美深度與 Gen3 7-DoF IK 通過自測；實機僅適用不透明物件。
 - 指令本身需要連續 5 個視窗（約 0.5 s）才成立，所以毫秒等級的抖動不影響控制；停止只要 2 個視窗。
 - **還沒量**：從 EMG 樣本進 PC 到手臂開始動的完整端到端延遲分布（Windows 和 WSL 的時鐘不同步，不能直接相減，35.82；要用同一個時鐘的來回時間量）。
 
