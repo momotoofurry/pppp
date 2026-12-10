@@ -390,6 +390,7 @@ def trial(board, player, rng, labels_on, st, prng=None, csm=None):
             else:
                 ma.conf = 1.0
         h0 = ma.held
+        low0 = ma.lowering
         if csm is not None:
             if ma.m == 2 and ma.phase == 'out':
                 csm.set_phase('retract')
@@ -398,6 +399,8 @@ def trial(board, player, rng, labels_on, st, prng=None, csm=None):
             else:
                 csm.set_phase('carry')
         v = ma.step(cmd if cmd != 'rest' else None, x)
+        if csm is not None and low0 is None and ma.lowering is not None:
+            csm.on_lowering_start(w_now)
         if CONF is not None and cmd in DIRS:
             pr_ = board.preds[p0:]
             if pr_:

@@ -36,8 +36,13 @@
 #include "stream_buffer.h"
 #include "task.h"
 
+#if RTL_CB_LE
+#define RX_STACK_WORDS 1024u                /* 4 KB: R21 CB-LE bare-metal DIAG_STACK peak = 2,560 B */
+#define LEARN_STACK_WORDS 1024u             /* 4 KB: CB-LE Jacobi + 70x70 OAS-LDA fit */
+#else
 #define RX_STACK_WORDS 512u                 /* 2 KB: 488 B used in the 35.36 replay (8 KB stacks) */
-#define LEARN_STACK_WORDS 1024u              /* 2 KB: 524 B used */
+#define LEARN_STACK_WORDS 1024u             /* 4 KB: 524 B used */
+#endif
 #define IDLE_STACK_WORDS configMINIMAL_STACK_SIZE
 #define RX_PRIO 3
 #define LEARN_PRIO 1

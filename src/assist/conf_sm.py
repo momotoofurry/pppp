@@ -381,6 +381,14 @@ class ConfStateMachine:
             n_clean_est=best_ln, age_win=age, milestone=milestone,
         )
 
+    def on_lowering_start(self, w: Optional[int] = None) -> None:
+        """Close open grip_open (6) segment when automatic shelf lowering starts so trailing rest windows are excluded."""
+        cur_w = self._cur_w if w is None else int(w)
+        if cur_w is None:
+            return
+        if self._open_seg is not None and self._open_seg.cls == 6:
+            self._close_open_segment(cur_w)
+
     def on_milestone(self, milestone: str, w_now: Optional[int] = None, is_undo: bool = False) -> List[RangeCommand]:
         """Dispatch eligible clean candidates at a robot task milestone.
 

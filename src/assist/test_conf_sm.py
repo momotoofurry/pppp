@@ -260,6 +260,44 @@ def test_u32_wraparound_inflight_timeout_and_rlock_threads():
     print('[PASS] test_u32_wraparound_inflight_timeout_and_rlock_threads')
 
 
+def test_lowering_start_closes_grip_open():
+    """Automatic shelf lowering starts on grip_open; user relaxes while lowering.
+    on_lowering_start() must freeze grip_open end BEFORE trailing rest windows."""
+    sm = CM.ConfStateMachine()
+    sm.set_phase('carry')
+    w = 500
+    # 6 active grip_open (6) windows -> latched at w=504 (onset=500), lowering starts at w=505
+    for i in range(6):
+        sm.on_pred(w + i, 6, 1, 0)
+        if i == 4:
+            sm.on_command(w + i, 'grip_open', 6)
+    sm.on_lowering_start(w + 5)
+    # Second duplicate call must be an idempotent no-op (segment already closed into quarantine)
+    sm.on_lowering_start(w + 7)
+    # Next 8 windows: user relaxes during automatic lowering (still un-gated residual pred=6 or rest=8)
+    for i in range(6, 14):
+        sm.on_pred(w + i, 6, 0, 0)  # margin-rejected trailing relaxation while lowering
+    out = sm.on_milestone('place_confirmed', w_now=w + 14)
+    assert len(out) == 1 and out[0].cls == 6, f'Expected 1 grip_open range, got {out}'
+    assert out[0].last_w <= w + 5, f'Trailing lowering windows leaked into range: {out[0]}'
+    # Edge case 2: grip_open already closed by Rest stop BEFORE on_lowering_start fires -> must not corrupt
+    sm2 = CM.ConfStateMachine()
+    sm2.set_phase('carry')
+    w2 = 600
+    for i in range(6):
+        sm2.on_pred(w2 + i, 6, 1, 0)
+        if i == 4:
+            sm2.on_command(w2 + i, 'grip_open', 6)
+    for j in range(2):
+        sm2.on_pred(w2 + 6 + j, CM.REST_CLASS, 1, 1)
+        if j == 1:
+            sm2.on_command(w2 + 6 + j, 'none', CM.REST_CLASS)
+    sm2.on_lowering_start(w2 + 8)
+    out2 = sm2.on_milestone('place_confirmed', w_now=w2 + 12)
+    assert len(out2) == 1 and out2[0].cls == 6 and out2[0].last_w <= w2 + 5, f'Pre-closed grip_open corrupted: {out2}'
+    print(f'[PASS] test_lowering_start_closes_grip_open ({out[0]})')
+
+
 if __name__ == '__main__':
     test_never_rest_and_short_grip_survives()
     test_reversal_rejects_only_reversed_segment()
@@ -268,4 +306,5 @@ if __name__ == '__main__':
     test_caps_and_age_gate_and_mcu_ack()
     test_hazards_and_place_retract_and_diagnostics()
     test_u32_wraparound_inflight_timeout_and_rlock_threads()
+    test_lowering_start_closes_grip_open()
     print('S1 CONF_SM ALL OK')

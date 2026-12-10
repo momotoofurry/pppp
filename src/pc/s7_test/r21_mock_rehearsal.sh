@@ -5,6 +5,7 @@ set -e
 HERE=$(dirname "$(readlink -f "$0")")
 cd /home/momo1234/model-leaf || exit 1
 OUT=${1:-/tmp/r21_s4_mock}
+N_TRIALS=${2:-12}
 mkdir -p "$OUT"
 LOG=$OUT/kortex.log
 stop() {
@@ -32,20 +33,20 @@ done
 grep -q 'Configured and activated.*joint_trajectory_controller' "$LOG" || { echo 'KORTEX NOT READY'; tail -20 "$LOG"; exit 1; }
 sleep 2
 
-python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 6 --practice 0 --seed 202 --out "$OUT/trials.csv"
-python3 src/pc/sim/assist_ros.py board --profile t1_r21 --allow-dirty --no-grip-check --limit 220 \
+python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n "$N_TRIALS" --practice 0 --seed 202 --out "$OUT/trials.csv"
+python3 src/pc/sim/assist_ros.py board --profile t1_r21 --allow-dirty --no-grip-check --limit 700 \
   --trial-port 50570 --task-events "$OUT/task_events.csv" --events "$OUT/board_events.csv" \
   --log "$OUT/assist_board.csv" --labels "$OUT/assist_labels.csv" \
   --manifest "$OUT/manifest.json" > "$OUT/assist_stdout.txt" 2>&1 &
 AR=$!
 sleep 2
 python3 "$HERE/r21_mock_driver.py" "$OUT/assist_board.csv" "$OUT/task_events.csv" "$OUT/trials.csv" crowded12 \
-  "$OUT/driver.txt" 180 > "$OUT/driver_stdout.txt" 2>&1 &
+  "$OUT/driver.txt" 660 > "$OUT/driver_stdout.txt" 2>&1 &
 DR=$!
 sleep 12
-python3 src/pc/sim/kinova_trials.py run --profile t1_r21 --auto --only 2 \
+python3 src/pc/sim/kinova_trials.py run --profile t1_r21 --auto --only "$N_TRIALS" \
   --list "$OUT/trials.csv" --events "$OUT/task_events.csv" --manifest "$OUT/manifest.json" \
-  --out "$OUT/trials_result.csv" --limit 80 > "$OUT/logger_stdout.txt" 2>&1
+  --out "$OUT/trials_result.csv" --limit 90 > "$OUT/logger_stdout.txt" 2>&1
 sleep 3
 kill -INT "$AR" 2>/dev/null || true
 wait "$AR" 2>/dev/null || true

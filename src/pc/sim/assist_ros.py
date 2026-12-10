@@ -936,6 +936,7 @@ def main():
                 if a.mode == 'board':
                     lab_w[lab.k] = poll.window_now()
             h0 = getattr(sa, 'held', None)
+            low0 = getattr(sa, 'lowering', None)
             obj_before = sa.obj.copy() if isinstance(sa, M.ModeAssist) else None
             u_vec = None
             if a.imu_clutch and a.mode == 'board' and isinstance(sa, M.ModeAssist):
@@ -951,6 +952,8 @@ def main():
             v = sa.step(cmd if cmd != 'rest' else None, x, u_vec=u_vec) if isinstance(sa, M.ModeAssist) else sa.step(cmd if cmd != 'rest' else None, x)
             if csm is not None and isinstance(sa, M.ModeAssist):
                 with poll.lock:
+                    if low0 is None and sa.lowering is not None:
+                        csm.on_lowering_start(poll.window_now())
                     if sa.m == 2 and sa.phase == 'out':
                         csm.set_phase('retract')
                     elif sa.held is None:

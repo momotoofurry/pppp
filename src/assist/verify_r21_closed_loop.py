@@ -267,8 +267,10 @@ def run_condition(lib, d1_dir, d1_name, d2, n_trials, labels_on, seed=101):
                 csm.set_phase('approach')
             else:
                 csm.set_phase('carry')
-            h0 = ma.held
+            h0, low0 = ma.held, ma.lowering
             v = ma.step(cmd if cmd != 'rest' else None, x)
+            if low0 is None and ma.lowering is not None:
+                csm.on_lowering_start(w_now)
 
             def _flush(ms):
                 nonlocal ev_expired, rest_sent
