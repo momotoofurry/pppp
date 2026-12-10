@@ -9,6 +9,13 @@
 #include "riemann4.h"
 _Static_assert(FE_CH == 4, "FE_RIEMANN requires FE_CH == 4");
 #endif
+#ifndef RTL_CB_LE
+#define RTL_CB_LE 0
+#endif
+#if RTL_CB_LE
+#include "cb_le.h"
+_Static_assert(FE_MB3 == 1 && FE_CH == 4 && FE_DIM == 70, "RTL_CB_LE requires FE_MB3=1, FE_CH=4, FE_DIM=70");
+#endif
 
 /* the class of a window indexes the decision votes; the task label's valid mask is one byte (bit c = class c) */
 _Static_assert(LD_CLASSES == DC_CLASSES, "build with the same -DLD_CLASSES and -DDC_CLASSES");
@@ -28,7 +35,20 @@ static uint8_t s_lab_y[RTL_LABEL_MAX];
 #if FE_LOG_AMP
 static float s_lab_act[RTL_LABEL_MAX];          /* raw MAV sum per cued window for activity gate */
 #endif
-#if FE_RIEMANN
+#if RTL_CB_LE
+static cble_state_t s_cble;
+static float s_lab_cov4[RTL_LABEL_MAX][CBLE_BANDS][10];
+static float s_hist_cov4[RTL_HIST][CBLE_BANDS][10];
+static float s_hist_log40[RTL_HIST][40];
+static float s_hist_disp[RTL_HIST][3];
+static volatile uint8_t s_rest_cble_req;
+static volatile uint8_t s_lock_w_request;
+static volatile uint8_t s_forget_cble_req;
+static uint8_t s_cble_w_locked;
+static float s_rest_cov4[CBLE_BANDS][10];
+static float s_rest_log40[40];
+static float s_rest_disp[3];
+#elif FE_RIEMANN
 #ifndef RTL_ONLINE_R4
 #define RTL_ONLINE_R4 0
 #endif
@@ -85,7 +105,10 @@ unsigned rtl_static_bytes(void)
 #if FE_LOG_AMP
                       sizeof s_lab_act +
 #endif
-#if FE_RIEMANN
+#if RTL_CB_LE
+                      sizeof s_cble + sizeof s_lab_cov4 + sizeof s_hist_cov4 + sizeof s_hist_log40 + sizeof s_hist_disp +
+                      sizeof s_rest_cov4 + sizeof s_rest_log40 + sizeof s_rest_disp +
+#elif FE_RIEMANN
 #if RTL_ONLINE_R4
                       sizeof s_r4_lmean +
 #else
@@ -156,6 +179,13 @@ void rtl_init(const rtl_config_t *cfg)
     memset(s_tx_seq, 0, sizeof s_tx_seq);
     dc_init(&s_dc, 500, cfg->k);                /* the votes given to dc_step are all-or-nothing, see on_window */
     fe_init();
+#if RTL_CB_LE
+    cble_init(&s_cble, LD_CLASSES);
+    s_rest_cble_req = 0;
+    s_lock_w_request = 0;
+    s_forget_cble_req = 0;
+    s_cble_w_locked = 0;
+#endif
     s_mode = RTL_MODE_IDLE;                     /* 35.85: before stream_reset, so that init never sends a stop */
     s_report = 0;
     stream_reset();
@@ -253,13 +283,22 @@ static float gate_threshold(int n)
 }
 
 /* one 100 ms feature vector (real-time context) */
+#if RTL_CB_LE
+static void on_window(const cble_active_t *snap)
+#else
 static void on_window(void)
+#endif
 {
     s_cnt.windows++;
     if (s_win_since_reset++ < s_cfg.warmup)
         return;
     s_cnt.windows_used++;
+#if RTL_CB_LE
+    if (s_fit_request || s_lock_w_request || __atomic_load_n(&s_forget_cble_req, __ATOMIC_ACQUIRE) || s_task_request ||
+        __atomic_load_n(&s_range_head, __ATOMIC_ACQUIRE) != __atomic_load_n(&s_range_done, __ATOMIC_ACQUIRE)) {
+#else
     if (s_fit_request || s_task_request || s_range_head != s_range_done) {   /* the fit owns the buffers and the model */
+#endif
         s_cnt.skipped_busy++;
         return;
     }
@@ -270,7 +309,9 @@ static void on_window(void)
 #if FE_LOG_AMP
             s_lab_act[lw] = fe_last_activity();
 #endif
-#if FE_RIEMANN
+#if RTL_CB_LE
+            fe_last_cov4(s_lab_cov4[lw]);
+#elif FE_RIEMANN
 #if RTL_ONLINE_R4
             {
                 float cov10[10];
@@ -291,7 +332,27 @@ static void on_window(void)
     if (s_mode != RTL_MODE_RUN)
         return;
     float sc[LD_CLASSES];
-#if FE_RIEMANN
+#if RTL_CB_LE
+    float cur_cov4[CBLE_BANDS][10];
+    float cur_disp[3];
+    float loc_mu[FE_DIM], loc_inv_sd[FE_DIM];
+    fe_last_cov4(cur_cov4);
+    memcpy(loc_mu, snap->mu, 40 * sizeof(float));
+    memcpy(loc_inv_sd, snap->inv_sd, 40 * sizeof(float));
+    for (int b = 0; b < 3; b++) {
+        float *ts = s_feat + FE_BASE_DIM + b * 10;
+        cble_tangent(cur_cov4[1 + b], snap->ref_inv_sqrt[1 + b], ts);
+        float s2 = 0.0f;
+        for (int k = 0; k < 10; k++)
+            s2 += ts[k] * ts[k];
+        cur_disp[b] = sqrtf(s2 * 0.1f);
+        for (int k = 0; k < 10; k++) {
+            loc_mu[FE_BASE_DIM + b * 10 + k] = 0.0f;
+            loc_inv_sd[FE_BASE_DIM + b * 10 + k] = snap->inv_disp[b];
+        }
+    }
+    fe_normalize_q16(s_feat, loc_mu, loc_inv_sd, s_q);
+#elif FE_RIEMANN
     {
         float cov10[10];
         fe_last_cov(cov10);
@@ -303,8 +364,10 @@ static void on_window(void)
         r4_tangent(cov10, s_r4_ref, s_feat + FE_BASE_DIM);
 #endif
     }
-#endif
     fe_normalize_q16(s_feat, s_mu, s_inv_sd, s_q);
+#else
+    fe_normalize_q16(s_feat, s_mu, s_inv_sd, s_q);
+#endif
     int top = ld_scores(s_q, sc);
     float second = -INFINITY;
     for (int c = 0; c < LD_CLASSES; c++)
@@ -331,6 +394,17 @@ static void on_window(void)
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
         memcpy(s_hist_q[h], s_q, sizeof s_q);
         s_hist_g[h] = gated;
+#if RTL_CB_LE
+        memcpy(s_hist_cov4[h], cur_cov4, sizeof cur_cov4);
+        memcpy(s_hist_log40[h], s_feat, 40 * sizeof(float));
+        memcpy(s_hist_disp[h], cur_disp, sizeof cur_disp);
+        if (gated && !__atomic_load_n(&s_rest_cble_req, __ATOMIC_ACQUIRE)) {
+            memcpy(s_rest_cov4, cur_cov4, sizeof cur_cov4);
+            memcpy(s_rest_log40, s_feat, 40 * sizeof(float));
+            memcpy(s_rest_disp, cur_disp, sizeof cur_disp);
+            __atomic_store_n(&s_rest_cble_req, 1, __ATOMIC_RELEASE);
+        }
+#endif
         __atomic_store_n(&s_hist_w[h], s_cnt.windows, __ATOMIC_RELEASE);
     }
     /* windows for the task label: the run of agreeing accepted windows; after a command, further windows of the
@@ -418,8 +492,14 @@ static void on_samples(uint16_t seq, const uint8_t *p, uint16_t len)
     for (uint16_t f = 0; f + 2 * PK_CH <= len; f += 2 * PK_CH) {
         for (int ch = 0; ch < PK_CH; ch++)
             x[ch] = (float)(int16_t)(p[f + 2 * ch] | (p[f + 2 * ch + 1] << 8)) * PK_LSB_VOLT;
+#if RTL_CB_LE
+        const cble_active_t *snap = cble_acquire_active(&s_cble);
+        if (fe_push_w(x, snap->ref_inv_sqrt[0], s_feat))
+            on_window(snap);
+#else
         if (fe_push(x, s_feat))
             on_window();
+#endif
     }
 }
 
@@ -432,7 +512,12 @@ static void on_control(const uint8_t *p, uint16_t len)
         stream_reset();
         break;
     case RTL_LABEL_START:
+#if RTL_CB_LE
+        if (len >= 2 && p[1] < LD_CLASSES && !s_fit_request && !s_lock_w_request &&
+            !__atomic_load_n(&s_forget_cble_req, __ATOMIC_ACQUIRE)) {
+#else
         if (len >= 2 && p[1] < LD_CLASSES && !s_fit_request) {
+#endif
             if (s_new_session) {
                 s_cnt.label_windows = 0;
                 s_new_session = 0;
@@ -448,6 +533,12 @@ static void on_control(const uint8_t *p, uint16_t len)
         if (s_mode == RTL_MODE_LABEL)
             s_fit_request = 1;
         break;
+#if RTL_CB_LE
+    case RTL_CBLE_LOCK_W:
+        if (s_mode == RTL_MODE_LABEL)
+            s_lock_w_request = 1;
+        break;
+#endif
     case RTL_SET_REJECT:
         if (len >= 6) {
             s_cfg.margin_x100 = (uint16_t)(p[1] | (p[2] << 8));
@@ -464,6 +555,19 @@ static void on_control(const uint8_t *p, uint16_t len)
             s_report = p[1];
         break;
     case RTL_FORGET:
+#if RTL_CB_LE
+        if (!s_fit_request && !s_task_request && !s_lock_w_request &&
+            !__atomic_load_n(&s_forget_cble_req, __ATOMIC_ACQUIRE) &&
+            __atomic_load_n(&s_range_head, __ATOMIC_ACQUIRE) == __atomic_load_n(&s_range_done, __ATOMIC_ACQUIRE)) {
+            ld_reset();
+            s_mode = RTL_MODE_IDLE;
+            s_new_session = 1;
+            s_pend_valid = 0;
+            s_gate_thr = -1.0f;
+            __atomic_store_n(&s_forget_cble_req, 1, __ATOMIC_RELEASE);
+            status(RTL_EV_FORGOT, 0);
+        }
+#else
         if (!s_fit_request && !s_task_request) {
             ld_reset();
             s_mode = RTL_MODE_IDLE;
@@ -472,6 +576,7 @@ static void on_control(const uint8_t *p, uint16_t len)
             s_gate_thr = -1.0f;
             status(RTL_EV_FORGOT, 0);
         }
+#endif
         break;
     case RTL_SET_GATE:
         if (len >= 4) {
@@ -499,7 +604,11 @@ static void on_control(const uint8_t *p, uint16_t len)
             s_range_first[i] = (uint32_t)p[1] | ((uint32_t)p[2] << 8) | ((uint32_t)p[3] << 16) | ((uint32_t)p[4] << 24);
             s_range_last[i] = (uint32_t)p[5] | ((uint32_t)p[6] << 8) | ((uint32_t)p[7] << 16) | ((uint32_t)p[8] << 24);
             s_range_cls[i] = p[9];
+#if RTL_CB_LE
+            __atomic_store_n(&s_range_head, s_range_head + 1u, __ATOMIC_RELEASE);
+#else
             s_range_head++;                     /* published after the entry is written */
+#endif
         }
         break;
     case RTL_TASK_LABEL:
@@ -569,12 +678,27 @@ static void task_update(void)
 /* 35.83: hard labels for the buffered windows of every queued range (a direction skips gated windows), one refit */
 static void range_update(void)
 {
+#if RTL_CB_LE
+    const uint32_t t0_rng = now();
+#endif
     const uint32_t n = s_hist_n < RTL_HIST ? s_hist_n : RTL_HIST;
+#if RTL_CB_LE
+    const uint32_t d0 = s_range_done, q = __atomic_load_n(&s_range_head, __ATOMIC_ACQUIRE) - d0;
+#else
     const uint32_t d0 = s_range_done, q = s_range_head - d0;   /* the labels queued so far; later ones wait */
+#endif
     int added[RTL_RANGE_Q], total = 0;
     for (uint32_t k = 0; k < q; k++) {
         const uint32_t e = (d0 + k) % RTL_RANGE_Q;
         added[k] = 0;
+#if RTL_CB_LE
+        static float c_cov4[CBLE_BANDS][10];
+        static float c_l40_m[40], c_l40_m2[40], c_disp[3];
+        memset(c_cov4, 0, sizeof c_cov4);
+        memset(c_l40_m, 0, sizeof c_l40_m);
+        memset(c_l40_m2, 0, sizeof c_l40_m2);
+        memset(c_disp, 0, sizeof c_disp);
+#endif
         for (uint32_t i = 0; i < n; i++) {
             /* 35.104 seqlock (reader): rtl_rx may overwrite slot i while this copies it (it preempts rtl_idle);
              * keep the copy only if the slot held the same window before and after */
@@ -584,17 +708,55 @@ static void range_update(void)
             int16_t q[FE_DIM];
             memcpy(q, s_hist_q[i], sizeof q);
             const uint8_t g = s_hist_g[i];
+#if RTL_CB_LE
+            static float loc_cov4[CBLE_BANDS][10];
+            static float loc_l40[40], loc_disp[3];
+            memcpy(loc_cov4, s_hist_cov4[i], sizeof loc_cov4);
+            memcpy(loc_l40, s_hist_log40[i], sizeof loc_l40);
+            memcpy(loc_disp, s_hist_disp[i], sizeof loc_disp);
+#endif
             __atomic_signal_fence(__ATOMIC_SEQ_CST);
             if (__atomic_load_n(&s_hist_w[i], __ATOMIC_ACQUIRE) != w)
                 continue;                       /* overwritten meanwhile: that window is gone */
             if (s_range_cls[e] != LD_CLASSES - 1 && g)
                 continue;
             ld_add(q, s_range_cls[e]);
+#if RTL_CB_LE
+            for (int b = 0; b < CBLE_BANDS; b++)
+                for (int u = 0; u < 10; u++)
+                    c_cov4[b][u] += loc_cov4[b][u];
+            for (int j = 0; j < 40; j++) {
+                c_l40_m[j] += loc_l40[j];
+                c_l40_m2[j] += loc_l40[j] * loc_l40[j];
+            }
+            for (int b = 0; b < 3; b++)
+                c_disp[b] += loc_disp[b];
+#endif
             added[k]++;
         }
+#if RTL_CB_LE
+        if (added[k] > 0) {
+            const float inv_a = 1.0f / (float)added[k];
+            for (int b = 0; b < CBLE_BANDS; b++)
+                for (int u = 0; u < 10; u++)
+                    c_cov4[b][u] *= inv_a;
+            for (int j = 0; j < 40; j++) {
+                float m = c_l40_m[j] * inv_a;
+                float v = c_l40_m2[j] * inv_a - m * m;
+                c_l40_m[j] = m;
+                c_l40_m2[j] = v > 0.0f ? v : 0.0f;
+            }
+            for (int b = 0; b < 3; b++)
+                c_disp[b] *= inv_a;
+            cble_update_proto(&s_cble, s_range_cls[e], c_cov4, c_l40_m, c_l40_m2, c_disp);
+        }
+#endif
         total += added[k];
     }
     const int r = total ? ld_fit() : 0;
+#if RTL_CB_LE
+    status(RTL_EV_TASK_US, (int32_t)(now() - t0_rng));
+#endif
     for (uint32_t k = 0; k < q; k++) {
         if (r == 0 && added[k]) {
             s_cnt.range_labels++;
@@ -602,7 +764,11 @@ static void range_update(void)
         }
         status(RTL_EV_RANGE, !added[k] ? -1 : r == 0 ? added[k] : r);
     }
+#if RTL_CB_LE
+    __atomic_store_n(&s_range_done, d0 + q, __ATOMIC_RELEASE);
+#else
     s_range_done = d0 + q;
+#endif
 }
 
 void rtl_idle(void)
@@ -611,10 +777,64 @@ void rtl_idle(void)
         task_update();
         return;
     }
+#if RTL_CB_LE
+    if (__atomic_load_n(&s_range_head, __ATOMIC_ACQUIRE) != s_range_done) {
+#else
     if (s_range_head != s_range_done) {
+#endif
         range_update();
         return;
     }
+#if RTL_CB_LE
+    if (__atomic_load_n(&s_forget_cble_req, __ATOMIC_ACQUIRE)) {
+        cble_reset_identity_atomic(&s_cble, LD_CLASSES);
+        s_cble_w_locked = 0;
+        __atomic_store_n(&s_rest_cble_req, 0, __ATOMIC_RELEASE);
+        __atomic_store_n(&s_forget_cble_req, 0, __ATOMIC_RELEASE);
+        return;
+    }
+    if (s_lock_w_request) {
+        /* 2-phase Day-1 enrollment (PREREG_R21 Addendum): compute & atomically lock Day-1 class-balanced W_bb
+         * from Phase-1 cued windows BEFORE Phase-2 cued windows are collected for RTL_FIT. */
+        int n_w = (int)s_cnt.label_windows;
+        cble_reset_protos(&s_cble, LD_CLASSES);
+        for (int c = 0; c < LD_CLASSES; c++) {
+            if (!ld_is_active(c))
+                continue;
+            int nc = 0;
+            for (int i = 0; i < n_w; i++) {
+                if (s_lab_y[i] != c)
+                    continue;
+                for (int b = 0; b < CBLE_BANDS; b++) {
+                    double lg[10];
+                    cble_log_spd(s_lab_cov4[i][b], lg);
+                    for (int k = 0; k < 10; k++)
+                        s_cble.proto_log[c][b][k] += lg[k];
+                }
+                nc++;
+            }
+            if (nc > 0) {
+                s_cble.proto_n[c] = (uint32_t)nc;
+                for (int b = 0; b < CBLE_BANDS; b++)
+                    for (int k = 0; k < 10; k++)
+                        s_cble.proto_log[c][b][k] /= (double)nc;
+            }
+        }
+        cble_lock_day1_whiten(&s_cble);
+        s_cble_w_locked = 1;
+        s_cnt.label_windows = 0;
+        s_label = -1;
+        s_lock_w_request = 0;
+        status(RTL_EV_LOCK_W, n_w);
+        return;
+    }
+    if (__atomic_load_n(&s_rest_cble_req, __ATOMIC_ACQUIRE)) {
+        static const float zvar[40] = {0};
+        cble_update_proto(&s_cble, LD_CLASSES - 1, s_rest_cov4, s_rest_log40, zvar, s_rest_disp);
+        __atomic_store_n(&s_rest_cble_req, 0, __ATOMIC_RELEASE);
+        return;
+    }
+#endif
     if (!s_fit_request)
         return;
     /* the cued windows of inactive classes are dropped from the session buffer (kept in order) */
@@ -628,7 +848,9 @@ void rtl_idle(void)
 #if FE_LOG_AMP
             s_lab_act[n] = s_lab_act[i];
 #endif
-#if FE_RIEMANN && !RTL_ONLINE_R4
+#if RTL_CB_LE
+            memcpy(s_lab_cov4[n], s_lab_cov4[i], sizeof s_lab_cov4[0]);
+#elif FE_RIEMANN && !RTL_ONLINE_R4
             memcpy(s_lab_cov[n], s_lab_cov[i], sizeof s_lab_cov[0]);
 #endif
         }
@@ -637,6 +859,85 @@ void rtl_idle(void)
     int r = -3;
     const uint32_t t0 = now();
     if (n >= RTL_LABEL_MIN) {
+#if RTL_CB_LE
+        /* R21 (+ Addendum): If RTL_CBLE_LOCK_W was called (2-phase Day-1 enrollment), s_lab_x already holds
+         * W_bb-whitened Log-40D matching s_cble.static_snap.ref_inv_sqrt[0] identically!
+         * If RTL_CBLE_LOCK_W was NOT called (1-phase fallback), keep W_bb = I so train & inference still match. */
+        if (!s_cble_w_locked) {
+            cble_reset_protos(&s_cble, LD_CLASSES);
+            s_cble.keep_b0_identity = 1;
+            for (int c = 0; c < LD_CLASSES; c++) {
+                int nc = 0;
+                for (int i = 0; i < n; i++) {
+                    if (s_lab_y[i] != c)
+                        continue;
+                    for (int b = 1; b < CBLE_BANDS; b++) {
+                        double lg[10];
+                        cble_log_spd(s_lab_cov4[i][b], lg);
+                        for (int k = 0; k < 10; k++)
+                            s_cble.proto_log[c][b][k] += lg[k];
+                    }
+                    nc++;
+                }
+                if (nc > 0) {
+                    s_cble.proto_n[c] = (uint32_t)nc;
+                    for (int b = 1; b < CBLE_BANDS; b++)
+                        for (int k = 0; k < 10; k++)
+                            s_cble.proto_log[c][b][k] /= (double)nc;
+                }
+            }
+            /* Note: band 0 stays identity in 1-phase fallback so Day-1 Log-40D has zero train/test mismatch */
+            cble_lock_day1_whiten(&s_cble);
+            for (int i = 0; i < 16; i++)
+                s_cble.static_snap.ref_inv_sqrt[0][i] = (i % 5 == 0) ? 1.0f : 0.0f;
+        }
+        for (int i = 0; i < n; i++)
+            for (int b = 0; b < 3; b++)
+                cble_tangent(s_lab_cov4[i][1 + b], s_cble.static_snap.ref_inv_sqrt[1 + b], s_lab_x[i] + FE_BASE_DIM + b * 10);
+        /* Class-balanced Log-40D z-score + per-band isotropic Riemannian dispersion */
+        static float st_mu[40], st_isd[40], st_idisp[3];
+        memset(st_mu, 0, sizeof st_mu);
+        memset(st_isd, 0, sizeof st_isd);
+        memset(st_idisp, 0, sizeof st_idisp);
+        for (int j = 0; j < 40; j++) {
+            double c_sum = 0.0, m_all = 0.0, v_all = 0.0;
+            int n_cls = 0;
+            for (int c = 0; c < LD_CLASSES; c++) {
+                double mc = 0.0;
+                int nc = 0;
+                for (int i = 0; i < n; i++)
+                    if (s_lab_y[i] == c) { mc += s_lab_x[i][j]; nc++; }
+                if (nc > 0) { c_sum += mc / nc; n_cls++; }
+            }
+            m_all = n_cls > 0 ? c_sum / n_cls : 0.0;
+            for (int i = 0; i < n; i++) {
+                double d = s_lab_x[i][j] - m_all;
+                v_all += d * d;
+            }
+            double sd = sqrt(v_all / n);
+            st_mu[j] = (float)m_all;
+            st_isd[j] = sd > 1e-12 ? (float)(1.0 / sd) : 0.0f;
+            s_mu[j] = st_mu[j];
+            s_inv_sd[j] = st_isd[j];
+        }
+        for (int b = 0; b < 3; b++) {
+            double s2 = 0.0;
+            for (int i = 0; i < n; i++)
+                for (int k = 0; k < 10; k++) {
+                    double v = s_lab_x[i][FE_BASE_DIM + b * 10 + k];
+                    s2 += v * v;
+                }
+            double disp = sqrt(s2 / ((double)n * 10.0));
+            st_idisp[b] = disp > 1e-12 ? (float)(1.0 / disp) : 0.0f;
+            for (int k = 0; k < 10; k++) {
+                s_mu[FE_BASE_DIM + b * 10 + k] = 0.0f;
+                s_inv_sd[FE_BASE_DIM + b * 10 + k] = st_idisp[b];
+            }
+        }
+        /* Freeze static_snap and atomically publish via double buffer (also resets online target counters) */
+        cble_freeze_static_and_reset_target(&s_cble, st_mu, st_isd, st_idisp);
+        s_cble_w_locked = 0;
+#else
 #if FE_RIEMANN
 #if RTL_ONLINE_R4
         /* Exact Log-Euclidean centering across all n cued windows (zero iterative AIRM, 40 B state) */
@@ -669,6 +970,7 @@ void rtl_idle(void)
             s_mu[j] = (float)m;
             s_inv_sd[j] = v > 0.0 ? (float)(1.0 / v) : 0.0f;
         }
+#endif
         for (int i = 0; i < n; i++) {
             fe_normalize_q16(s_lab_x[i], s_mu, s_inv_sd, s_q);
             ld_add(s_q, s_lab_y[i]);

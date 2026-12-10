@@ -25,9 +25,12 @@
 #ifndef FE_RIEMANN
 #define FE_RIEMANN 0            /* R20: 1 = append 10-D 4x4 Riemannian tangent space (requires FE_CH == 4) */
 #endif
+#ifndef FE_MB3
+#define FE_MB3 0                /* R21: 1 = AIRM-W Log-40D + zero-filter 3-band CSD 30-D (70-D total, FE_CH == 4) */
+#endif
 #define FE_NFEAT 10
 #define FE_BASE_DIM (FE_CH * FE_NFEAT)
-#define FE_DIM (FE_BASE_DIM + (FE_RIEMANN ? 10 : 0))
+#define FE_DIM (FE_BASE_DIM + (FE_MB3 ? 30 : (FE_RIEMANN ? 10 : 0)))
 #define FE_FS 2000.0f
 
 void fe_init(void);                         /* tables (window, twiddles) */
@@ -41,6 +44,14 @@ float fe_last_activity(void);
 #if FE_RIEMANN
 /* regularized 4x4 sample covariance upper triangle (10 floats) of the latest window */
 void fe_last_cov(float cov10[10]);
+#endif
+#if FE_MB3
+/* R21: set 4x4 row-major broadband whitening matrix W_bb (applied before Log-40D; identity by default) */
+void fe_set_whiten(const float W16[16]);
+/* R21: lock-free sample push using caller-owned immutable whitening matrix W16 (eliminates torn reads) */
+int fe_push_w(const float *x, const float W16[16], float *feat);
+/* R21: copy 4x10 covariances [0]=Broadband, [1]=Low [10,90), [2]=Mid [90,200), [3]=High [200,450] Hz */
+void fe_last_cov4(float cov4[4][10]);
 #endif
 unsigned fe_static_bytes(void);
 int fe_recording(const float *x, int n, float *out, int max_win);   /* PC check helper */

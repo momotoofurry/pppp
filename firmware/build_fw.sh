@@ -34,12 +34,14 @@ export PATH="$GCC:$CMK:$NIN:$PATH"
 echo "toolchain: $(arm-none-eabi-gcc --version | head -1)"
 
 # the EMG sources of the real-time LDA loop (the files of the board's emg_rtl_task folder)
-FILES="app_rt.h app_rt_lda.c bench.h board.h board_hal.c decision.c decision.h features.c features.h ldacal.c ldacal.h
+FILES="app_rt.h app_rt_lda.c bench.h board.h board_hal.c cb_le.c cb_le.h decision.c decision.h features.c features.h ldacal.c ldacal.h
 protocol.c protocol.h riemann4.c riemann4.h rt_lda.c rt_lda.h"
 case $PRESET in
   s7) FLAGS="-DRTL_LABEL_MAX=810 -DLD_CLASSES=9 -DDC_CLASSES=9" ;;
   s7_4ch) FLAGS="-DFE_CH=4 -DLD_DIM=40 -DRTL_LABEL_MAX=810 -DLD_CLASSES=9 -DDC_CLASSES=9" ;;
   s7_4ch_r20) FLAGS="-DFE_CH=4 -DFE_LOG_AMP=1 -DFE_RIEMANN=1 -DLD_DIM=50 -DRTL_HIST=600 -DRTL_LABEL_MAX=810 -DLD_CLASSES=9 -DDC_CLASSES=9" ;;
+  s7_4ch_r21_k7) FLAGS="-DFE_CH=4 -DFE_LOG_AMP=1 -DFE_RIEMANN=1 -DFE_MB3=1 -DRTL_CB_LE=1 -DLD_DIM=70 -DRTL_HIST=256 -DRTL_LABEL_MAX=480 -DLD_CLASSES=7 -DDC_CLASSES=7 -DCBLE_MAX_CLASSES=7" ;;
+  s7_4ch_r21_k9) FLAGS="-DFE_CH=4 -DFE_LOG_AMP=1 -DFE_RIEMANN=1 -DFE_MB3=1 -DRTL_CB_LE=1 -DLD_DIM=70 -DRTL_HIST=256 -DRTL_LABEL_MAX=480 -DLD_CLASSES=9 -DDC_CLASSES=9 -DCBLE_MAX_CLASSES=9" ;;
   *) echo "unknown preset $PRESET"; exit 1 ;;
 esac
 

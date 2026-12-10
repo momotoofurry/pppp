@@ -4,6 +4,10 @@
 #if DC_CLASSES == 6
 /* Power, Lateral, Tripod, Pointer, Open, Rest (pilot-freeze-5: Lateral = home, PROTOCOL.md 5) */
 const uint8_t dc_class_command[DC_CLASSES] = {DC_POSE_A, DC_HOME, DC_GRIP, DC_POSE_B, DC_RELEASE, DC_NONE};
+#elif DC_CLASSES == 7
+/* S7 native 7-class subset: wrist ext, wrist flex, radial dev, ulnar dev, hand open, fist, Rest */
+const uint8_t dc_class_command[DC_CLASSES] = {DC9_UP, DC9_DOWN, DC9_LEFT, DC9_RIGHT,
+                                              DC9_GRIP_OPEN, DC9_GRIP_CLOSE, DC_NONE};
 #elif DC_CLASSES == 9
 /* wrist ext, wrist flex, radial dev, ulnar dev, index point, thumb up, hand open, fist, Rest (decision.h) */
 const uint8_t dc_class_command[DC_CLASSES] = {DC9_UP, DC9_DOWN, DC9_LEFT, DC9_RIGHT, DC9_FORWARD, DC9_BACK,

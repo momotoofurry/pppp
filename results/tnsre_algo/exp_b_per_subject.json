@@ -1,0 +1,2974 @@
+{
+  "grabmyo": {
+    "1": {
+      "0.0": {
+        "Static-NoAlign": 86.52597402597404,
+        "Static-OnlineAIRM": 91.72077922077922,
+        "Unsup-TTA": 95.23809523809523,
+        "Hindsight-Naive": 97.36652236652236,
+        "Hindsight-SoftBayes": 97.25829725829726,
+        "Hindsight-DualGate": 97.16810966810966,
+        "Hindsight-Oracle": 97.36652236652236
+      },
+      "0.05": {
+        "Static-NoAlign": 86.52597402597404,
+        "Static-OnlineAIRM": 91.72077922077922,
+        "Unsup-TTA": 95.23809523809523,
+        "Hindsight-Naive": 96.23015873015873,
+        "Hindsight-SoftBayes": 97.25829725829726,
+        "Hindsight-DualGate": 97.13203463203463,
+        "Hindsight-Oracle": 97.36652236652236
+      },
+      "0.1": {
+        "Static-NoAlign": 86.52597402597404,
+        "Static-OnlineAIRM": 91.72077922077922,
+        "Unsup-TTA": 95.23809523809523,
+        "Hindsight-Naive": 93.1096681096681,
+        "Hindsight-SoftBayes": 96.68109668109668,
+        "Hindsight-DualGate": 96.33838383838385,
+        "Hindsight-Oracle": 97.36652236652236
+      },
+      "0.15": {
+        "Static-NoAlign": 86.52597402597404,
+        "Static-OnlineAIRM": 91.72077922077922,
+        "Unsup-TTA": 95.23809523809523,
+        "Hindsight-Naive": 95.07575757575758,
+        "Hindsight-SoftBayes": 97.0959595959596,
+        "Hindsight-DualGate": 97.29437229437228,
+        "Hindsight-Oracle": 97.36652236652236
+      },
+      "0.2": {
+        "Static-NoAlign": 86.52597402597404,
+        "Static-OnlineAIRM": 91.72077922077922,
+        "Unsup-TTA": 95.23809523809523,
+        "Hindsight-Naive": 90.65656565656566,
+        "Hindsight-SoftBayes": 95.36435786435787,
+        "Hindsight-DualGate": 97.13203463203463,
+        "Hindsight-Oracle": 97.36652236652236
+      },
+      "0.25": {
+        "Static-NoAlign": 86.52597402597404,
+        "Static-OnlineAIRM": 91.72077922077922,
+        "Unsup-TTA": 95.23809523809523,
+        "Hindsight-Naive": 90.98124098124099,
+        "Hindsight-SoftBayes": 96.35642135642136,
+        "Hindsight-DualGate": 96.77128427128427,
+        "Hindsight-Oracle": 97.36652236652236
+      }
+    },
+    "2": {
+      "0.0": {
+        "Static-NoAlign": 93.83116883116884,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.88167388167388,
+        "Hindsight-Naive": 99.0981240981241,
+        "Hindsight-SoftBayes": 99.0981240981241,
+        "Hindsight-DualGate": 99.0981240981241,
+        "Hindsight-Oracle": 99.0981240981241
+      },
+      "0.05": {
+        "Static-NoAlign": 93.83116883116884,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.88167388167388,
+        "Hindsight-Naive": 98.8997113997114,
+        "Hindsight-SoftBayes": 99.04401154401155,
+        "Hindsight-DualGate": 99.08008658008659,
+        "Hindsight-Oracle": 99.0981240981241
+      },
+      "0.1": {
+        "Static-NoAlign": 93.83116883116884,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.88167388167388,
+        "Hindsight-Naive": 98.64718614718613,
+        "Hindsight-SoftBayes": 99.1161616161616,
+        "Hindsight-DualGate": 99.08008658008659,
+        "Hindsight-Oracle": 99.0981240981241
+      },
+      "0.15": {
+        "Static-NoAlign": 93.83116883116884,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.88167388167388,
+        "Hindsight-Naive": 98.19624819624819,
+        "Hindsight-SoftBayes": 98.989898989899,
+        "Hindsight-DualGate": 99.08008658008659,
+        "Hindsight-Oracle": 99.0981240981241
+      },
+      "0.2": {
+        "Static-NoAlign": 93.83116883116884,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.88167388167388,
+        "Hindsight-Naive": 94.26406926406928,
+        "Hindsight-SoftBayes": 98.32251082251082,
+        "Hindsight-DualGate": 99.04401154401155,
+        "Hindsight-Oracle": 99.0981240981241
+      },
+      "0.25": {
+        "Static-NoAlign": 93.83116883116884,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.88167388167388,
+        "Hindsight-Naive": 96.23015873015873,
+        "Hindsight-SoftBayes": 99.04401154401155,
+        "Hindsight-DualGate": 99.04401154401155,
+        "Hindsight-Oracle": 99.0981240981241
+      }
+    },
+    "3": {
+      "0.0": {
+        "Static-NoAlign": 88.7987012987013,
+        "Static-OnlineAIRM": 90.2056277056277,
+        "Unsup-TTA": 91.48629148629148,
+        "Hindsight-Naive": 93.72294372294373,
+        "Hindsight-SoftBayes": 93.61471861471863,
+        "Hindsight-DualGate": 92.47835497835497,
+        "Hindsight-Oracle": 93.72294372294373
+      },
+      "0.05": {
+        "Static-NoAlign": 88.7987012987013,
+        "Static-OnlineAIRM": 90.2056277056277,
+        "Unsup-TTA": 91.48629148629148,
+        "Hindsight-Naive": 93.66883116883116,
+        "Hindsight-SoftBayes": 93.79509379509379,
+        "Hindsight-DualGate": 92.46031746031746,
+        "Hindsight-Oracle": 93.72294372294373
+      },
+      "0.1": {
+        "Static-NoAlign": 88.7987012987013,
+        "Static-OnlineAIRM": 90.2056277056277,
+        "Unsup-TTA": 91.48629148629148,
+        "Hindsight-Naive": 92.3160173160173,
+        "Hindsight-SoftBayes": 93.54256854256853,
+        "Hindsight-DualGate": 92.06349206349206,
+        "Hindsight-Oracle": 93.72294372294373
+      },
+      "0.15": {
+        "Static-NoAlign": 88.7987012987013,
+        "Static-OnlineAIRM": 90.2056277056277,
+        "Unsup-TTA": 91.48629148629148,
+        "Hindsight-Naive": 89.75468975468975,
+        "Hindsight-SoftBayes": 93.3802308802309,
+        "Hindsight-DualGate": 92.3881673881674,
+        "Hindsight-Oracle": 93.72294372294373
+      },
+      "0.2": {
+        "Static-NoAlign": 88.7987012987013,
+        "Static-OnlineAIRM": 90.2056277056277,
+        "Unsup-TTA": 91.48629148629148,
+        "Hindsight-Naive": 88.72655122655124,
+        "Hindsight-SoftBayes": 92.6226551226551,
+        "Hindsight-DualGate": 91.54040404040404,
+        "Hindsight-Oracle": 93.72294372294373
+      },
+      "0.25": {
+        "Static-NoAlign": 88.7987012987013,
+        "Static-OnlineAIRM": 90.2056277056277,
+        "Unsup-TTA": 91.48629148629148,
+        "Hindsight-Naive": 86.70634920634922,
+        "Hindsight-SoftBayes": 90.78282828282829,
+        "Hindsight-DualGate": 91.37806637806638,
+        "Hindsight-Oracle": 93.72294372294373
+      }
+    },
+    "4": {
+      "0.0": {
+        "Static-NoAlign": 82.73809523809524,
+        "Static-OnlineAIRM": 91.64862914862914,
+        "Unsup-TTA": 96.78932178932179,
+        "Hindsight-Naive": 98.01587301587301,
+        "Hindsight-SoftBayes": 98.01587301587301,
+        "Hindsight-DualGate": 98.01587301587301,
+        "Hindsight-Oracle": 98.01587301587301
+      },
+      "0.05": {
+        "Static-NoAlign": 82.73809523809524,
+        "Static-OnlineAIRM": 91.64862914862914,
+        "Unsup-TTA": 96.78932178932179,
+        "Hindsight-Naive": 97.6190476190476,
+        "Hindsight-SoftBayes": 97.92568542568542,
+        "Hindsight-DualGate": 97.94372294372295,
+        "Hindsight-Oracle": 98.01587301587301
+      },
+      "0.1": {
+        "Static-NoAlign": 82.73809523809524,
+        "Static-OnlineAIRM": 91.64862914862914,
+        "Unsup-TTA": 96.78932178932179,
+        "Hindsight-Naive": 95.72510822510823,
+        "Hindsight-SoftBayes": 97.38455988455989,
+        "Hindsight-DualGate": 97.78138528138527,
+        "Hindsight-Oracle": 98.01587301587301
+      },
+      "0.15": {
+        "Static-NoAlign": 82.73809523809524,
+        "Static-OnlineAIRM": 91.64862914862914,
+        "Unsup-TTA": 96.78932178932179,
+        "Hindsight-Naive": 95.25613275613277,
+        "Hindsight-SoftBayes": 97.27633477633476,
+        "Hindsight-DualGate": 97.7092352092352,
+        "Hindsight-Oracle": 98.01587301587301
+      },
+      "0.2": {
+        "Static-NoAlign": 82.73809523809524,
+        "Static-OnlineAIRM": 91.64862914862914,
+        "Unsup-TTA": 96.78932178932179,
+        "Hindsight-Naive": 91.37806637806638,
+        "Hindsight-SoftBayes": 96.66305916305917,
+        "Hindsight-DualGate": 97.42063492063492,
+        "Hindsight-Oracle": 98.01587301587301
+      },
+      "0.25": {
+        "Static-NoAlign": 82.73809523809524,
+        "Static-OnlineAIRM": 91.64862914862914,
+        "Unsup-TTA": 96.78932178932179,
+        "Hindsight-Naive": 93.00144300144301,
+        "Hindsight-SoftBayes": 96.75324675324676,
+        "Hindsight-DualGate": 97.51082251082249,
+        "Hindsight-Oracle": 98.01587301587301
+      }
+    },
+    "5": {
+      "0.0": {
+        "Static-NoAlign": 80.89826839826839,
+        "Static-OnlineAIRM": 89.17748917748918,
+        "Unsup-TTA": 87.5,
+        "Hindsight-Naive": 93.07359307359307,
+        "Hindsight-SoftBayes": 92.92929292929291,
+        "Hindsight-DualGate": 93.14574314574314,
+        "Hindsight-Oracle": 93.07359307359307
+      },
+      "0.05": {
+        "Static-NoAlign": 80.89826839826839,
+        "Static-OnlineAIRM": 89.17748917748918,
+        "Unsup-TTA": 87.5,
+        "Hindsight-Naive": 93.47041847041847,
+        "Hindsight-SoftBayes": 92.92929292929294,
+        "Hindsight-DualGate": 93.74098124098124,
+        "Hindsight-Oracle": 93.07359307359307
+      },
+      "0.1": {
+        "Static-NoAlign": 80.89826839826839,
+        "Static-OnlineAIRM": 89.17748917748918,
+        "Unsup-TTA": 87.5,
+        "Hindsight-Naive": 91.90115440115439,
+        "Hindsight-SoftBayes": 92.65873015873017,
+        "Hindsight-DualGate": 93.18181818181819,
+        "Hindsight-Oracle": 93.07359307359307
+      },
+      "0.15": {
+        "Static-NoAlign": 80.89826839826839,
+        "Static-OnlineAIRM": 89.17748917748918,
+        "Unsup-TTA": 87.5,
+        "Hindsight-Naive": 91.12554112554113,
+        "Hindsight-SoftBayes": 91.91919191919193,
+        "Hindsight-DualGate": 92.33405483405483,
+        "Hindsight-Oracle": 93.07359307359307
+      },
+      "0.2": {
+        "Static-NoAlign": 80.89826839826839,
+        "Static-OnlineAIRM": 89.17748917748918,
+        "Unsup-TTA": 87.5,
+        "Hindsight-Naive": 87.5180375180375,
+        "Hindsight-SoftBayes": 91.14357864357864,
+        "Hindsight-DualGate": 91.64862914862915,
+        "Hindsight-Oracle": 93.07359307359307
+      },
+      "0.25": {
+        "Static-NoAlign": 80.89826839826839,
+        "Static-OnlineAIRM": 89.17748917748918,
+        "Unsup-TTA": 87.5,
+        "Hindsight-Naive": 87.26551226551226,
+        "Hindsight-SoftBayes": 88.997113997114,
+        "Hindsight-DualGate": 92.15367965367966,
+        "Hindsight-Oracle": 93.07359307359307
+      }
+    },
+    "6": {
+      "0.0": {
+        "Static-NoAlign": 92.5865800865801,
+        "Static-OnlineAIRM": 95.25613275613277,
+        "Unsup-TTA": 97.65512265512264,
+        "Hindsight-Naive": 98.8095238095238,
+        "Hindsight-SoftBayes": 98.7012987012987,
+        "Hindsight-DualGate": 98.62914862914863,
+        "Hindsight-Oracle": 98.8095238095238
+      },
+      "0.05": {
+        "Static-NoAlign": 92.5865800865801,
+        "Static-OnlineAIRM": 95.25613275613277,
+        "Unsup-TTA": 97.65512265512264,
+        "Hindsight-Naive": 97.60101010101009,
+        "Hindsight-SoftBayes": 98.03391053391051,
+        "Hindsight-DualGate": 98.50288600288599,
+        "Hindsight-Oracle": 98.8095238095238
+      },
+      "0.1": {
+        "Static-NoAlign": 92.5865800865801,
+        "Static-OnlineAIRM": 95.25613275613277,
+        "Unsup-TTA": 97.65512265512264,
+        "Hindsight-Naive": 97.56493506493507,
+        "Hindsight-SoftBayes": 98.06998556998558,
+        "Hindsight-DualGate": 98.43073593073592,
+        "Hindsight-Oracle": 98.8095238095238
+      },
+      "0.15": {
+        "Static-NoAlign": 92.5865800865801,
+        "Static-OnlineAIRM": 95.25613275613277,
+        "Unsup-TTA": 97.65512265512264,
+        "Hindsight-Naive": 95.47258297258298,
+        "Hindsight-SoftBayes": 97.65512265512264,
+        "Hindsight-DualGate": 98.08802308802308,
+        "Hindsight-Oracle": 98.8095238095238
+      },
+      "0.2": {
+        "Static-NoAlign": 92.5865800865801,
+        "Static-OnlineAIRM": 95.25613275613277,
+        "Unsup-TTA": 97.65512265512264,
+        "Hindsight-Naive": 93.45238095238096,
+        "Hindsight-SoftBayes": 95.45454545454545,
+        "Hindsight-DualGate": 97.34848484848483,
+        "Hindsight-Oracle": 98.8095238095238
+      },
+      "0.25": {
+        "Static-NoAlign": 92.5865800865801,
+        "Static-OnlineAIRM": 95.25613275613277,
+        "Unsup-TTA": 97.65512265512264,
+        "Hindsight-Naive": 94.46248196248196,
+        "Hindsight-SoftBayes": 96.57287157287158,
+        "Hindsight-DualGate": 97.38455988455989,
+        "Hindsight-Oracle": 98.8095238095238
+      }
+    },
+    "7": {
+      "0.0": {
+        "Static-NoAlign": 92.74891774891773,
+        "Static-OnlineAIRM": 93.81313131313131,
+        "Unsup-TTA": 96.59090909090911,
+        "Hindsight-Naive": 98.502886002886,
+        "Hindsight-SoftBayes": 98.53896103896103,
+        "Hindsight-DualGate": 98.55699855699856,
+        "Hindsight-Oracle": 98.502886002886
+      },
+      "0.05": {
+        "Static-NoAlign": 92.74891774891773,
+        "Static-OnlineAIRM": 93.81313131313131,
+        "Unsup-TTA": 96.59090909090911,
+        "Hindsight-Naive": 96.60894660894661,
+        "Hindsight-SoftBayes": 98.34054834054835,
+        "Hindsight-DualGate": 98.14213564213564,
+        "Hindsight-Oracle": 98.502886002886
+      },
+      "0.1": {
+        "Static-NoAlign": 92.74891774891773,
+        "Static-OnlineAIRM": 93.81313131313131,
+        "Unsup-TTA": 96.59090909090911,
+        "Hindsight-Naive": 97.09595959595958,
+        "Hindsight-SoftBayes": 98.44877344877345,
+        "Hindsight-DualGate": 98.35858585858587,
+        "Hindsight-Oracle": 98.502886002886
+      },
+      "0.15": {
+        "Static-NoAlign": 92.74891774891773,
+        "Static-OnlineAIRM": 93.81313131313131,
+        "Unsup-TTA": 96.59090909090911,
+        "Hindsight-Naive": 94.49855699855699,
+        "Hindsight-SoftBayes": 98.6111111111111,
+        "Hindsight-DualGate": 98.66522366522368,
+        "Hindsight-Oracle": 98.502886002886
+      },
+      "0.2": {
+        "Static-NoAlign": 92.74891774891773,
+        "Static-OnlineAIRM": 93.81313131313131,
+        "Unsup-TTA": 96.59090909090911,
+        "Hindsight-Naive": 93.5064935064935,
+        "Hindsight-SoftBayes": 97.42063492063494,
+        "Hindsight-DualGate": 98.88167388167388,
+        "Hindsight-Oracle": 98.502886002886
+      },
+      "0.25": {
+        "Static-NoAlign": 92.74891774891773,
+        "Static-OnlineAIRM": 93.81313131313131,
+        "Unsup-TTA": 96.59090909090911,
+        "Hindsight-Naive": 88.2936507936508,
+        "Hindsight-SoftBayes": 96.32034632034633,
+        "Hindsight-DualGate": 98.25036075036076,
+        "Hindsight-Oracle": 98.502886002886
+      }
+    },
+    "8": {
+      "0.0": {
+        "Static-NoAlign": 84.63203463203463,
+        "Static-OnlineAIRM": 83.45959595959594,
+        "Unsup-TTA": 88.7987012987013,
+        "Hindsight-Naive": 93.9033189033189,
+        "Hindsight-SoftBayes": 93.79509379509379,
+        "Hindsight-DualGate": 93.95743145743147,
+        "Hindsight-Oracle": 93.9033189033189
+      },
+      "0.05": {
+        "Static-NoAlign": 84.63203463203463,
+        "Static-OnlineAIRM": 83.45959595959594,
+        "Unsup-TTA": 88.7987012987013,
+        "Hindsight-Naive": 92.33405483405483,
+        "Hindsight-SoftBayes": 92.89321789321788,
+        "Hindsight-DualGate": 93.97546897546897,
+        "Hindsight-Oracle": 93.9033189033189
+      },
+      "0.1": {
+        "Static-NoAlign": 84.63203463203463,
+        "Static-OnlineAIRM": 83.45959595959594,
+        "Unsup-TTA": 88.7987012987013,
+        "Hindsight-Naive": 94.11976911976912,
+        "Hindsight-SoftBayes": 93.81313131313131,
+        "Hindsight-DualGate": 93.95743145743147,
+        "Hindsight-Oracle": 93.9033189033189
+      },
+      "0.15": {
+        "Static-NoAlign": 84.63203463203463,
+        "Static-OnlineAIRM": 83.45959595959594,
+        "Unsup-TTA": 88.7987012987013,
+        "Hindsight-Naive": 86.65223665223664,
+        "Hindsight-SoftBayes": 90.56637806637808,
+        "Hindsight-DualGate": 93.38023088023088,
+        "Hindsight-Oracle": 93.9033189033189
+      },
+      "0.2": {
+        "Static-NoAlign": 84.63203463203463,
+        "Static-OnlineAIRM": 83.45959595959594,
+        "Unsup-TTA": 88.7987012987013,
+        "Hindsight-Naive": 85.0108225108225,
+        "Hindsight-SoftBayes": 89.28571428571429,
+        "Hindsight-DualGate": 92.78499278499278,
+        "Hindsight-Oracle": 93.9033189033189
+      },
+      "0.25": {
+        "Static-NoAlign": 84.63203463203463,
+        "Static-OnlineAIRM": 83.45959595959594,
+        "Unsup-TTA": 88.7987012987013,
+        "Hindsight-Naive": 80.10461760461762,
+        "Hindsight-SoftBayes": 86.47186147186147,
+        "Hindsight-DualGate": 91.75685425685425,
+        "Hindsight-Oracle": 93.9033189033189
+      }
+    },
+    "9": {
+      "0.0": {
+        "Static-NoAlign": 78.51731601731602,
+        "Static-OnlineAIRM": 89.37590187590187,
+        "Unsup-TTA": 91.8109668109668,
+        "Hindsight-Naive": 94.15584415584415,
+        "Hindsight-SoftBayes": 94.04761904761905,
+        "Hindsight-DualGate": 93.75901875901876,
+        "Hindsight-Oracle": 94.15584415584415
+      },
+      "0.05": {
+        "Static-NoAlign": 78.51731601731602,
+        "Static-OnlineAIRM": 89.37590187590187,
+        "Unsup-TTA": 91.8109668109668,
+        "Hindsight-Naive": 93.9213564213564,
+        "Hindsight-SoftBayes": 93.99350649350647,
+        "Hindsight-DualGate": 93.63275613275613,
+        "Hindsight-Oracle": 94.15584415584415
+      },
+      "0.1": {
+        "Static-NoAlign": 78.51731601731602,
+        "Static-OnlineAIRM": 89.37590187590187,
+        "Unsup-TTA": 91.8109668109668,
+        "Hindsight-Naive": 91.32395382395383,
+        "Hindsight-SoftBayes": 93.74098124098123,
+        "Hindsight-DualGate": 93.74098124098124,
+        "Hindsight-Oracle": 94.15584415584415
+      },
+      "0.15": {
+        "Static-NoAlign": 78.51731601731602,
+        "Static-OnlineAIRM": 89.37590187590187,
+        "Unsup-TTA": 91.8109668109668,
+        "Hindsight-Naive": 92.51443001443003,
+        "Hindsight-SoftBayes": 93.72294372294373,
+        "Hindsight-DualGate": 93.66883116883116,
+        "Hindsight-Oracle": 94.15584415584415
+      },
+      "0.2": {
+        "Static-NoAlign": 78.51731601731602,
+        "Static-OnlineAIRM": 89.37590187590187,
+        "Unsup-TTA": 91.8109668109668,
+        "Hindsight-Naive": 86.94083694083692,
+        "Hindsight-SoftBayes": 93.81313131313131,
+        "Hindsight-DualGate": 93.92135642135644,
+        "Hindsight-Oracle": 94.15584415584415
+      },
+      "0.25": {
+        "Static-NoAlign": 78.51731601731602,
+        "Static-OnlineAIRM": 89.37590187590187,
+        "Unsup-TTA": 91.8109668109668,
+        "Hindsight-Naive": 88.92496392496393,
+        "Hindsight-SoftBayes": 93.30808080808079,
+        "Hindsight-DualGate": 93.61471861471863,
+        "Hindsight-Oracle": 94.15584415584415
+      }
+    },
+    "10": {
+      "0.0": {
+        "Static-NoAlign": 92.37012987012987,
+        "Static-OnlineAIRM": 94.02958152958153,
+        "Unsup-TTA": 95.4004329004329,
+        "Hindsight-Naive": 96.19408369408369,
+        "Hindsight-SoftBayes": 96.1940836940837,
+        "Hindsight-DualGate": 96.17604617604617,
+        "Hindsight-Oracle": 96.19408369408369
+      },
+      "0.05": {
+        "Static-NoAlign": 92.37012987012987,
+        "Static-OnlineAIRM": 94.02958152958153,
+        "Unsup-TTA": 95.4004329004329,
+        "Hindsight-Naive": 95.85137085137085,
+        "Hindsight-SoftBayes": 96.01370851370852,
+        "Hindsight-DualGate": 96.12193362193362,
+        "Hindsight-Oracle": 96.19408369408369
+      },
+      "0.1": {
+        "Static-NoAlign": 92.37012987012987,
+        "Static-OnlineAIRM": 94.02958152958153,
+        "Unsup-TTA": 95.4004329004329,
+        "Hindsight-Naive": 92.92929292929294,
+        "Hindsight-SoftBayes": 93.7950937950938,
+        "Hindsight-DualGate": 95.54473304473305,
+        "Hindsight-Oracle": 96.19408369408369
+      },
+      "0.15": {
+        "Static-NoAlign": 92.37012987012987,
+        "Static-OnlineAIRM": 94.02958152958153,
+        "Unsup-TTA": 95.4004329004329,
+        "Hindsight-Naive": 95.4184704184704,
+        "Hindsight-SoftBayes": 95.9054834054834,
+        "Hindsight-DualGate": 96.24819624819624,
+        "Hindsight-Oracle": 96.19408369408369
+      },
+      "0.2": {
+        "Static-NoAlign": 92.37012987012987,
+        "Static-OnlineAIRM": 94.02958152958153,
+        "Unsup-TTA": 95.4004329004329,
+        "Hindsight-Naive": 93.23593073593075,
+        "Hindsight-SoftBayes": 95.02164502164503,
+        "Hindsight-DualGate": 96.1038961038961,
+        "Hindsight-Oracle": 96.19408369408369
+      },
+      "0.25": {
+        "Static-NoAlign": 92.37012987012987,
+        "Static-OnlineAIRM": 94.02958152958153,
+        "Unsup-TTA": 95.4004329004329,
+        "Hindsight-Naive": 92.24386724386723,
+        "Hindsight-SoftBayes": 95.9054834054834,
+        "Hindsight-DualGate": 95.88744588744589,
+        "Hindsight-Oracle": 96.19408369408369
+      }
+    },
+    "11": {
+      "0.0": {
+        "Static-NoAlign": 90.25974025974027,
+        "Static-OnlineAIRM": 90.45815295815298,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 96.35642135642136,
+        "Hindsight-SoftBayes": 96.23015873015872,
+        "Hindsight-DualGate": 96.13997113997112,
+        "Hindsight-Oracle": 96.35642135642136
+      },
+      "0.05": {
+        "Static-NoAlign": 90.25974025974027,
+        "Static-OnlineAIRM": 90.45815295815298,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 93.97546897546897,
+        "Hindsight-SoftBayes": 95.14790764790763,
+        "Hindsight-DualGate": 95.72510822510822,
+        "Hindsight-Oracle": 96.35642135642136
+      },
+      "0.1": {
+        "Static-NoAlign": 90.25974025974027,
+        "Static-OnlineAIRM": 90.45815295815298,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 94.49855699855699,
+        "Hindsight-SoftBayes": 95.76118326118326,
+        "Hindsight-DualGate": 95.88744588744589,
+        "Hindsight-Oracle": 96.35642135642136
+      },
+      "0.15": {
+        "Static-NoAlign": 90.25974025974027,
+        "Static-OnlineAIRM": 90.45815295815298,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 91.5945165945166,
+        "Hindsight-SoftBayes": 94.66089466089466,
+        "Hindsight-DualGate": 94.30014430014431,
+        "Hindsight-Oracle": 96.35642135642136
+      },
+      "0.2": {
+        "Static-NoAlign": 90.25974025974027,
+        "Static-OnlineAIRM": 90.45815295815298,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 86.32756132756133,
+        "Hindsight-SoftBayes": 93.00144300144301,
+        "Hindsight-DualGate": 95.27417027417027,
+        "Hindsight-Oracle": 96.35642135642136
+      },
+      "0.25": {
+        "Static-NoAlign": 90.25974025974027,
+        "Static-OnlineAIRM": 90.45815295815298,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 89.14141414141415,
+        "Hindsight-SoftBayes": 93.61471861471863,
+        "Hindsight-DualGate": 94.53463203463203,
+        "Hindsight-Oracle": 96.35642135642136
+      }
+    },
+    "12": {
+      "0.0": {
+        "Static-NoAlign": 90.69264069264068,
+        "Static-OnlineAIRM": 91.3239538239538,
+        "Unsup-TTA": 89.93506493506493,
+        "Hindsight-Naive": 90.2056277056277,
+        "Hindsight-SoftBayes": 90.2958152958153,
+        "Hindsight-DualGate": 90.15151515151517,
+        "Hindsight-Oracle": 90.2056277056277
+      },
+      "0.05": {
+        "Static-NoAlign": 90.69264069264068,
+        "Static-OnlineAIRM": 91.3239538239538,
+        "Unsup-TTA": 89.93506493506493,
+        "Hindsight-Naive": 90.67460317460318,
+        "Hindsight-SoftBayes": 90.92712842712842,
+        "Hindsight-DualGate": 90.6926406926407,
+        "Hindsight-Oracle": 90.2056277056277
+      },
+      "0.1": {
+        "Static-NoAlign": 90.69264069264068,
+        "Static-OnlineAIRM": 91.3239538239538,
+        "Unsup-TTA": 89.93506493506493,
+        "Hindsight-Naive": 88.09523809523809,
+        "Hindsight-SoftBayes": 89.24963924963924,
+        "Hindsight-DualGate": 89.03318903318905,
+        "Hindsight-Oracle": 90.2056277056277
+      },
+      "0.15": {
+        "Static-NoAlign": 90.69264069264068,
+        "Static-OnlineAIRM": 91.3239538239538,
+        "Unsup-TTA": 89.93506493506493,
+        "Hindsight-Naive": 83.8924963924964,
+        "Hindsight-SoftBayes": 85.60606060606061,
+        "Hindsight-DualGate": 88.74458874458874,
+        "Hindsight-Oracle": 90.2056277056277
+      },
+      "0.2": {
+        "Static-NoAlign": 90.69264069264068,
+        "Static-OnlineAIRM": 91.3239538239538,
+        "Unsup-TTA": 89.93506493506493,
+        "Hindsight-Naive": 83.62193362193362,
+        "Hindsight-SoftBayes": 88.05916305916305,
+        "Hindsight-DualGate": 89.21356421356421,
+        "Hindsight-Oracle": 90.2056277056277
+      },
+      "0.25": {
+        "Static-NoAlign": 90.69264069264068,
+        "Static-OnlineAIRM": 91.3239538239538,
+        "Unsup-TTA": 89.93506493506493,
+        "Hindsight-Naive": 81.94444444444444,
+        "Hindsight-SoftBayes": 85.89466089466089,
+        "Hindsight-DualGate": 88.87085137085137,
+        "Hindsight-Oracle": 90.2056277056277
+      }
+    },
+    "13": {
+      "0.0": {
+        "Static-NoAlign": 75.21645021645021,
+        "Static-OnlineAIRM": 80.57359307359307,
+        "Unsup-TTA": 83.92857142857143,
+        "Hindsight-Naive": 89.8989898989899,
+        "Hindsight-SoftBayes": 89.64646464646465,
+        "Hindsight-DualGate": 89.66450216450217,
+        "Hindsight-Oracle": 89.8989898989899
+      },
+      "0.05": {
+        "Static-NoAlign": 75.21645021645021,
+        "Static-OnlineAIRM": 80.57359307359307,
+        "Unsup-TTA": 83.92857142857143,
+        "Hindsight-Naive": 89.37590187590187,
+        "Hindsight-SoftBayes": 89.52020202020202,
+        "Hindsight-DualGate": 89.39393939393939,
+        "Hindsight-Oracle": 89.8989898989899
+      },
+      "0.1": {
+        "Static-NoAlign": 75.21645021645021,
+        "Static-OnlineAIRM": 80.57359307359307,
+        "Unsup-TTA": 83.92857142857143,
+        "Hindsight-Naive": 88.27561327561328,
+        "Hindsight-SoftBayes": 89.41197691197691,
+        "Hindsight-DualGate": 89.24963924963924,
+        "Hindsight-Oracle": 89.8989898989899
+      },
+      "0.15": {
+        "Static-NoAlign": 75.21645021645021,
+        "Static-OnlineAIRM": 80.57359307359307,
+        "Unsup-TTA": 83.92857142857143,
+        "Hindsight-Naive": 84.93867243867244,
+        "Hindsight-SoftBayes": 88.45598845598845,
+        "Hindsight-DualGate": 88.8167388167388,
+        "Hindsight-Oracle": 89.8989898989899
+      },
+      "0.2": {
+        "Static-NoAlign": 75.21645021645021,
+        "Static-OnlineAIRM": 80.57359307359307,
+        "Unsup-TTA": 83.92857142857143,
+        "Hindsight-Naive": 87.4819624819625,
+        "Hindsight-SoftBayes": 88.07720057720057,
+        "Hindsight-DualGate": 88.7085137085137,
+        "Hindsight-Oracle": 89.8989898989899
+      },
+      "0.25": {
+        "Static-NoAlign": 75.21645021645021,
+        "Static-OnlineAIRM": 80.57359307359307,
+        "Unsup-TTA": 83.92857142857143,
+        "Hindsight-Naive": 81.38528138528139,
+        "Hindsight-SoftBayes": 86.8867243867244,
+        "Hindsight-DualGate": 86.68831168831167,
+        "Hindsight-Oracle": 89.8989898989899
+      }
+    },
+    "14": {
+      "0.0": {
+        "Static-NoAlign": 87.87878787878788,
+        "Static-OnlineAIRM": 92.44227994227994,
+        "Unsup-TTA": 95.76118326118326,
+        "Hindsight-Naive": 95.81529581529581,
+        "Hindsight-SoftBayes": 95.83333333333333,
+        "Hindsight-DualGate": 96.04978354978356,
+        "Hindsight-Oracle": 95.81529581529581
+      },
+      "0.05": {
+        "Static-NoAlign": 87.87878787878788,
+        "Static-OnlineAIRM": 92.44227994227994,
+        "Unsup-TTA": 95.76118326118326,
+        "Hindsight-Naive": 95.36435786435787,
+        "Hindsight-SoftBayes": 95.76118326118325,
+        "Hindsight-DualGate": 95.97763347763346,
+        "Hindsight-Oracle": 95.81529581529581
+      },
+      "0.1": {
+        "Static-NoAlign": 87.87878787878788,
+        "Static-OnlineAIRM": 92.44227994227994,
+        "Unsup-TTA": 95.76118326118326,
+        "Hindsight-Naive": 93.12770562770562,
+        "Hindsight-SoftBayes": 95.76118326118325,
+        "Hindsight-DualGate": 96.04978354978353,
+        "Hindsight-Oracle": 95.81529581529581
+      },
+      "0.15": {
+        "Static-NoAlign": 87.87878787878788,
+        "Static-OnlineAIRM": 92.44227994227994,
+        "Unsup-TTA": 95.76118326118326,
+        "Hindsight-Naive": 93.03751803751804,
+        "Hindsight-SoftBayes": 95.61688311688312,
+        "Hindsight-DualGate": 95.74314574314572,
+        "Hindsight-Oracle": 95.81529581529581
+      },
+      "0.2": {
+        "Static-NoAlign": 87.87878787878788,
+        "Static-OnlineAIRM": 92.44227994227994,
+        "Unsup-TTA": 95.76118326118326,
+        "Hindsight-Naive": 91.504329004329,
+        "Hindsight-SoftBayes": 94.96753246753246,
+        "Hindsight-DualGate": 95.77922077922078,
+        "Hindsight-Oracle": 95.81529581529581
+      },
+      "0.25": {
+        "Static-NoAlign": 87.87878787878788,
+        "Static-OnlineAIRM": 92.44227994227994,
+        "Unsup-TTA": 95.76118326118326,
+        "Hindsight-Naive": 90.74675324675326,
+        "Hindsight-SoftBayes": 94.3903318903319,
+        "Hindsight-DualGate": 95.83333333333333,
+        "Hindsight-Oracle": 95.81529581529581
+      }
+    },
+    "15": {
+      "0.0": {
+        "Static-NoAlign": 81.92640692640693,
+        "Static-OnlineAIRM": 85.49783549783548,
+        "Unsup-TTA": 89.86291486291488,
+        "Hindsight-Naive": 93.9213564213564,
+        "Hindsight-SoftBayes": 93.93939393939395,
+        "Hindsight-DualGate": 93.66883116883116,
+        "Hindsight-Oracle": 93.9213564213564
+      },
+      "0.05": {
+        "Static-NoAlign": 81.92640692640693,
+        "Static-OnlineAIRM": 85.49783549783548,
+        "Unsup-TTA": 89.86291486291488,
+        "Hindsight-Naive": 92.98340548340549,
+        "Hindsight-SoftBayes": 93.63275613275614,
+        "Hindsight-DualGate": 93.45238095238095,
+        "Hindsight-Oracle": 93.9213564213564
+      },
+      "0.1": {
+        "Static-NoAlign": 81.92640692640693,
+        "Static-OnlineAIRM": 85.49783549783548,
+        "Unsup-TTA": 89.86291486291488,
+        "Hindsight-Naive": 88.9069264069264,
+        "Hindsight-SoftBayes": 93.00144300144301,
+        "Hindsight-DualGate": 93.36219336219335,
+        "Hindsight-Oracle": 93.9213564213564
+      },
+      "0.15": {
+        "Static-NoAlign": 81.92640692640693,
+        "Static-OnlineAIRM": 85.49783549783548,
+        "Unsup-TTA": 89.86291486291488,
+        "Hindsight-Naive": 90.67460317460318,
+        "Hindsight-SoftBayes": 93.5064935064935,
+        "Hindsight-DualGate": 93.52453102453103,
+        "Hindsight-Oracle": 93.9213564213564
+      },
+      "0.2": {
+        "Static-NoAlign": 81.92640692640693,
+        "Static-OnlineAIRM": 85.49783549783548,
+        "Unsup-TTA": 89.86291486291488,
+        "Hindsight-Naive": 89.0151515151515,
+        "Hindsight-SoftBayes": 91.91919191919192,
+        "Hindsight-DualGate": 92.2077922077922,
+        "Hindsight-Oracle": 93.9213564213564
+      },
+      "0.25": {
+        "Static-NoAlign": 81.92640692640693,
+        "Static-OnlineAIRM": 85.49783549783548,
+        "Unsup-TTA": 89.86291486291488,
+        "Hindsight-Naive": 81.06060606060605,
+        "Hindsight-SoftBayes": 87.53607503607505,
+        "Hindsight-DualGate": 92.53246753246754,
+        "Hindsight-Oracle": 93.9213564213564
+      }
+    },
+    "16": {
+      "0.0": {
+        "Static-NoAlign": 89.17748917748918,
+        "Static-OnlineAIRM": 91.48629148629148,
+        "Unsup-TTA": 95.508658008658,
+        "Hindsight-Naive": 96.9155844155844,
+        "Hindsight-SoftBayes": 96.9155844155844,
+        "Hindsight-DualGate": 96.9155844155844,
+        "Hindsight-Oracle": 96.9155844155844
+      },
+      "0.05": {
+        "Static-NoAlign": 89.17748917748918,
+        "Static-OnlineAIRM": 91.48629148629148,
+        "Unsup-TTA": 95.508658008658,
+        "Hindsight-Naive": 95.59884559884561,
+        "Hindsight-SoftBayes": 96.59090909090908,
+        "Hindsight-DualGate": 96.77128427128427,
+        "Hindsight-Oracle": 96.9155844155844
+      },
+      "0.1": {
+        "Static-NoAlign": 89.17748917748918,
+        "Static-OnlineAIRM": 91.48629148629148,
+        "Unsup-TTA": 95.508658008658,
+        "Hindsight-Naive": 95.86940836940836,
+        "Hindsight-SoftBayes": 96.6089466089466,
+        "Hindsight-DualGate": 96.78932178932179,
+        "Hindsight-Oracle": 96.9155844155844
+      },
+      "0.15": {
+        "Static-NoAlign": 89.17748917748918,
+        "Static-OnlineAIRM": 91.48629148629148,
+        "Unsup-TTA": 95.508658008658,
+        "Hindsight-Naive": 93.9033189033189,
+        "Hindsight-SoftBayes": 95.2922077922078,
+        "Hindsight-DualGate": 96.15800865800865,
+        "Hindsight-Oracle": 96.9155844155844
+      },
+      "0.2": {
+        "Static-NoAlign": 89.17748917748918,
+        "Static-OnlineAIRM": 91.48629148629148,
+        "Unsup-TTA": 95.508658008658,
+        "Hindsight-Naive": 93.00144300144301,
+        "Hindsight-SoftBayes": 95.63492063492062,
+        "Hindsight-DualGate": 95.021645021645,
+        "Hindsight-Oracle": 96.9155844155844
+      },
+      "0.25": {
+        "Static-NoAlign": 89.17748917748918,
+        "Static-OnlineAIRM": 91.48629148629148,
+        "Unsup-TTA": 95.508658008658,
+        "Hindsight-Naive": 88.13131313131312,
+        "Hindsight-SoftBayes": 95.29220779220778,
+        "Hindsight-DualGate": 95.85137085137085,
+        "Hindsight-Oracle": 96.9155844155844
+      }
+    },
+    "17": {
+      "0.0": {
+        "Static-NoAlign": 54.22077922077923,
+        "Static-OnlineAIRM": 72.42063492063492,
+        "Unsup-TTA": 68.81313131313132,
+        "Hindsight-Naive": 95.95959595959596,
+        "Hindsight-SoftBayes": 95.14790764790763,
+        "Hindsight-DualGate": 90.87301587301586,
+        "Hindsight-Oracle": 95.95959595959596
+      },
+      "0.05": {
+        "Static-NoAlign": 54.22077922077923,
+        "Static-OnlineAIRM": 72.42063492063492,
+        "Unsup-TTA": 68.81313131313132,
+        "Hindsight-Naive": 95.38239538239539,
+        "Hindsight-SoftBayes": 94.58874458874459,
+        "Hindsight-DualGate": 90.45815295815295,
+        "Hindsight-Oracle": 95.95959595959596
+      },
+      "0.1": {
+        "Static-NoAlign": 54.22077922077923,
+        "Static-OnlineAIRM": 72.42063492063492,
+        "Unsup-TTA": 68.81313131313132,
+        "Hindsight-Naive": 87.64430014430015,
+        "Hindsight-SoftBayes": 89.43001443001442,
+        "Hindsight-DualGate": 86.27344877344878,
+        "Hindsight-Oracle": 95.95959595959596
+      },
+      "0.15": {
+        "Static-NoAlign": 54.22077922077923,
+        "Static-OnlineAIRM": 72.42063492063492,
+        "Unsup-TTA": 68.81313131313132,
+        "Hindsight-Naive": 90.36796536796537,
+        "Hindsight-SoftBayes": 89.8088023088023,
+        "Hindsight-DualGate": 83.02669552669553,
+        "Hindsight-Oracle": 95.95959595959596
+      },
+      "0.2": {
+        "Static-NoAlign": 54.22077922077923,
+        "Static-OnlineAIRM": 72.42063492063492,
+        "Unsup-TTA": 68.81313131313132,
+        "Hindsight-Naive": 88.47402597402596,
+        "Hindsight-SoftBayes": 87.44588744588744,
+        "Hindsight-DualGate": 85.96681096681097,
+        "Hindsight-Oracle": 95.95959595959596
+      },
+      "0.25": {
+        "Static-NoAlign": 54.22077922077923,
+        "Static-OnlineAIRM": 72.42063492063492,
+        "Unsup-TTA": 68.81313131313132,
+        "Hindsight-Naive": 86.58008658008659,
+        "Hindsight-SoftBayes": 89.5923520923521,
+        "Hindsight-DualGate": 84.3073593073593,
+        "Hindsight-Oracle": 95.95959595959596
+      }
+    },
+    "18": {
+      "0.0": {
+        "Static-NoAlign": 83.76623376623377,
+        "Static-OnlineAIRM": 86.92279942279941,
+        "Unsup-TTA": 90.27777777777779,
+        "Hindsight-Naive": 94.6969696969697,
+        "Hindsight-SoftBayes": 94.51659451659451,
+        "Hindsight-DualGate": 94.40836940836941,
+        "Hindsight-Oracle": 94.6969696969697
+      },
+      "0.05": {
+        "Static-NoAlign": 83.76623376623377,
+        "Static-OnlineAIRM": 86.92279942279941,
+        "Unsup-TTA": 90.27777777777779,
+        "Hindsight-Naive": 93.9213564213564,
+        "Hindsight-SoftBayes": 94.30014430014431,
+        "Hindsight-DualGate": 94.51659451659452,
+        "Hindsight-Oracle": 94.6969696969697
+      },
+      "0.1": {
+        "Static-NoAlign": 83.76623376623377,
+        "Static-OnlineAIRM": 86.92279942279941,
+        "Unsup-TTA": 90.27777777777779,
+        "Hindsight-Naive": 92.87518037518038,
+        "Hindsight-SoftBayes": 93.9935064935065,
+        "Hindsight-DualGate": 94.26406926406928,
+        "Hindsight-Oracle": 94.6969696969697
+      },
+      "0.15": {
+        "Static-NoAlign": 83.76623376623377,
+        "Static-OnlineAIRM": 86.92279942279941,
+        "Unsup-TTA": 90.27777777777779,
+        "Hindsight-Naive": 92.96536796536797,
+        "Hindsight-SoftBayes": 93.93939393939394,
+        "Hindsight-DualGate": 94.1017316017316,
+        "Hindsight-Oracle": 94.6969696969697
+      },
+      "0.2": {
+        "Static-NoAlign": 83.76623376623377,
+        "Static-OnlineAIRM": 86.92279942279941,
+        "Unsup-TTA": 90.27777777777779,
+        "Hindsight-Naive": 91.8831168831169,
+        "Hindsight-SoftBayes": 93.18181818181819,
+        "Hindsight-DualGate": 93.97546897546897,
+        "Hindsight-Oracle": 94.6969696969697
+      },
+      "0.25": {
+        "Static-NoAlign": 83.76623376623377,
+        "Static-OnlineAIRM": 86.92279942279941,
+        "Unsup-TTA": 90.27777777777779,
+        "Hindsight-Naive": 84.9025974025974,
+        "Hindsight-SoftBayes": 89.75468975468975,
+        "Hindsight-DualGate": 92.87518037518038,
+        "Hindsight-Oracle": 94.6969696969697
+      }
+    },
+    "19": {
+      "0.0": {
+        "Static-NoAlign": 96.96969696969698,
+        "Static-OnlineAIRM": 94.64285714285715,
+        "Unsup-TTA": 95.86940836940836,
+        "Hindsight-Naive": 96.13997113997114,
+        "Hindsight-SoftBayes": 96.12193362193362,
+        "Hindsight-DualGate": 96.08585858585859,
+        "Hindsight-Oracle": 96.13997113997114
+      },
+      "0.05": {
+        "Static-NoAlign": 96.96969696969698,
+        "Static-OnlineAIRM": 94.64285714285715,
+        "Unsup-TTA": 95.86940836940836,
+        "Hindsight-Naive": 94.62481962481962,
+        "Hindsight-SoftBayes": 96.15800865800865,
+        "Hindsight-DualGate": 96.3924963924964,
+        "Hindsight-Oracle": 96.13997113997114
+      },
+      "0.1": {
+        "Static-NoAlign": 96.96969696969698,
+        "Static-OnlineAIRM": 94.64285714285715,
+        "Unsup-TTA": 95.86940836940836,
+        "Hindsight-Naive": 95.20202020202021,
+        "Hindsight-SoftBayes": 95.68903318903318,
+        "Hindsight-DualGate": 96.24819624819627,
+        "Hindsight-Oracle": 96.13997113997114
+      },
+      "0.15": {
+        "Static-NoAlign": 96.96969696969698,
+        "Static-OnlineAIRM": 94.64285714285715,
+        "Unsup-TTA": 95.86940836940836,
+        "Hindsight-Naive": 93.25396825396825,
+        "Hindsight-SoftBayes": 95.29220779220778,
+        "Hindsight-DualGate": 95.52669552669552,
+        "Hindsight-Oracle": 96.13997113997114
+      },
+      "0.2": {
+        "Static-NoAlign": 96.96969696969698,
+        "Static-OnlineAIRM": 94.64285714285715,
+        "Unsup-TTA": 95.86940836940836,
+        "Hindsight-Naive": 91.90115440115441,
+        "Hindsight-SoftBayes": 95.3102453102453,
+        "Hindsight-DualGate": 95.68903318903318,
+        "Hindsight-Oracle": 96.13997113997114
+      },
+      "0.25": {
+        "Static-NoAlign": 96.96969696969698,
+        "Static-OnlineAIRM": 94.64285714285715,
+        "Unsup-TTA": 95.86940836940836,
+        "Hindsight-Naive": 93.25396825396827,
+        "Hindsight-SoftBayes": 95.9054834054834,
+        "Hindsight-DualGate": 95.86940836940836,
+        "Hindsight-Oracle": 96.13997113997114
+      }
+    },
+    "20": {
+      "0.0": {
+        "Static-NoAlign": 88.47402597402599,
+        "Static-OnlineAIRM": 92.20779220779222,
+        "Unsup-TTA": 94.66089466089466,
+        "Hindsight-Naive": 97.24025974025973,
+        "Hindsight-SoftBayes": 97.2041847041847,
+        "Hindsight-DualGate": 97.24025974025973,
+        "Hindsight-Oracle": 97.24025974025973
+      },
+      "0.05": {
+        "Static-NoAlign": 88.47402597402599,
+        "Static-OnlineAIRM": 92.20779220779222,
+        "Unsup-TTA": 94.66089466089466,
+        "Hindsight-Naive": 95.9054834054834,
+        "Hindsight-SoftBayes": 96.62698412698414,
+        "Hindsight-DualGate": 96.8073593073593,
+        "Hindsight-Oracle": 97.24025974025973
+      },
+      "0.1": {
+        "Static-NoAlign": 88.47402597402599,
+        "Static-OnlineAIRM": 92.20779220779222,
+        "Unsup-TTA": 94.66089466089466,
+        "Hindsight-Naive": 95.86940836940836,
+        "Hindsight-SoftBayes": 96.78932178932179,
+        "Hindsight-DualGate": 97.11399711399713,
+        "Hindsight-Oracle": 97.24025974025973
+      },
+      "0.15": {
+        "Static-NoAlign": 88.47402597402599,
+        "Static-OnlineAIRM": 92.20779220779222,
+        "Unsup-TTA": 94.66089466089466,
+        "Hindsight-Naive": 91.9191919191919,
+        "Hindsight-SoftBayes": 94.6969696969697,
+        "Hindsight-DualGate": 95.81529581529583,
+        "Hindsight-Oracle": 97.24025974025973
+      },
+      "0.2": {
+        "Static-NoAlign": 88.47402597402599,
+        "Static-OnlineAIRM": 92.20779220779222,
+        "Unsup-TTA": 94.66089466089466,
+        "Hindsight-Naive": 91.97330447330448,
+        "Hindsight-SoftBayes": 96.1038961038961,
+        "Hindsight-DualGate": 96.68109668109669,
+        "Hindsight-Oracle": 97.24025974025973
+      },
+      "0.25": {
+        "Static-NoAlign": 88.47402597402599,
+        "Static-OnlineAIRM": 92.20779220779222,
+        "Unsup-TTA": 94.66089466089466,
+        "Hindsight-Naive": 92.85714285714285,
+        "Hindsight-SoftBayes": 96.75324675324674,
+        "Hindsight-DualGate": 97.07792207792208,
+        "Hindsight-Oracle": 97.24025974025973
+      }
+    },
+    "21": {
+      "0.0": {
+        "Static-NoAlign": 81.27705627705629,
+        "Static-OnlineAIRM": 88.6904761904762,
+        "Unsup-TTA": 92.67676767676768,
+        "Hindsight-Naive": 93.27200577200578,
+        "Hindsight-SoftBayes": 93.65079365079366,
+        "Hindsight-DualGate": 93.66883116883116,
+        "Hindsight-Oracle": 93.27200577200578
+      },
+      "0.05": {
+        "Static-NoAlign": 81.27705627705629,
+        "Static-OnlineAIRM": 88.6904761904762,
+        "Unsup-TTA": 92.67676767676768,
+        "Hindsight-Naive": 93.03751803751804,
+        "Hindsight-SoftBayes": 93.52453102453103,
+        "Hindsight-DualGate": 93.16378066378066,
+        "Hindsight-Oracle": 93.27200577200578
+      },
+      "0.1": {
+        "Static-NoAlign": 81.27705627705629,
+        "Static-OnlineAIRM": 88.6904761904762,
+        "Unsup-TTA": 92.67676767676768,
+        "Hindsight-Naive": 91.36002886002886,
+        "Hindsight-SoftBayes": 93.19985569985569,
+        "Hindsight-DualGate": 93.488455988456,
+        "Hindsight-Oracle": 93.27200577200578
+      },
+      "0.15": {
+        "Static-NoAlign": 81.27705627705629,
+        "Static-OnlineAIRM": 88.6904761904762,
+        "Unsup-TTA": 92.67676767676768,
+        "Hindsight-Naive": 89.14141414141415,
+        "Hindsight-SoftBayes": 92.78499278499278,
+        "Hindsight-DualGate": 93.72294372294374,
+        "Hindsight-Oracle": 93.27200577200578
+      },
+      "0.2": {
+        "Static-NoAlign": 81.27705627705629,
+        "Static-OnlineAIRM": 88.6904761904762,
+        "Unsup-TTA": 92.67676767676768,
+        "Hindsight-Naive": 88.25757575757575,
+        "Hindsight-SoftBayes": 92.0995670995671,
+        "Hindsight-DualGate": 93.84920634920634,
+        "Hindsight-Oracle": 93.27200577200578
+      },
+      "0.25": {
+        "Static-NoAlign": 81.27705627705629,
+        "Static-OnlineAIRM": 88.6904761904762,
+        "Unsup-TTA": 92.67676767676768,
+        "Hindsight-Naive": 82.57575757575758,
+        "Hindsight-SoftBayes": 89.17748917748918,
+        "Hindsight-DualGate": 92.22582972582973,
+        "Hindsight-Oracle": 93.27200577200578
+      }
+    },
+    "22": {
+      "0.0": {
+        "Static-NoAlign": 94.64285714285715,
+        "Static-OnlineAIRM": 97.22222222222223,
+        "Unsup-TTA": 98.48484848484848,
+        "Hindsight-Naive": 98.95382395382397,
+        "Hindsight-SoftBayes": 98.93578643578644,
+        "Hindsight-DualGate": 98.93578643578644,
+        "Hindsight-Oracle": 98.95382395382397
+      },
+      "0.05": {
+        "Static-NoAlign": 94.64285714285715,
+        "Static-OnlineAIRM": 97.22222222222223,
+        "Unsup-TTA": 98.48484848484848,
+        "Hindsight-Naive": 98.86363636363636,
+        "Hindsight-SoftBayes": 98.91774891774894,
+        "Hindsight-DualGate": 98.91774891774891,
+        "Hindsight-Oracle": 98.95382395382397
+      },
+      "0.1": {
+        "Static-NoAlign": 94.64285714285715,
+        "Static-OnlineAIRM": 97.22222222222223,
+        "Unsup-TTA": 98.48484848484848,
+        "Hindsight-Naive": 97.492784992785,
+        "Hindsight-SoftBayes": 98.80952380952381,
+        "Hindsight-DualGate": 98.75541125541126,
+        "Hindsight-Oracle": 98.95382395382397
+      },
+      "0.15": {
+        "Static-NoAlign": 94.64285714285715,
+        "Static-OnlineAIRM": 97.22222222222223,
+        "Unsup-TTA": 98.48484848484848,
+        "Hindsight-Naive": 98.55699855699856,
+        "Hindsight-SoftBayes": 98.8997113997114,
+        "Hindsight-DualGate": 98.84559884559884,
+        "Hindsight-Oracle": 98.95382395382397
+      },
+      "0.2": {
+        "Static-NoAlign": 94.64285714285715,
+        "Static-OnlineAIRM": 97.22222222222223,
+        "Unsup-TTA": 98.48484848484848,
+        "Hindsight-Naive": 94.98556998557,
+        "Hindsight-SoftBayes": 98.88167388167388,
+        "Hindsight-DualGate": 98.93578643578644,
+        "Hindsight-Oracle": 98.95382395382397
+      },
+      "0.25": {
+        "Static-NoAlign": 94.64285714285715,
+        "Static-OnlineAIRM": 97.22222222222223,
+        "Unsup-TTA": 98.48484848484848,
+        "Hindsight-Naive": 93.66883116883116,
+        "Hindsight-SoftBayes": 98.35858585858585,
+        "Hindsight-DualGate": 98.84559884559884,
+        "Hindsight-Oracle": 98.95382395382397
+      }
+    },
+    "23": {
+      "0.0": {
+        "Static-NoAlign": 92.09956709956708,
+        "Static-OnlineAIRM": 90.20562770562772,
+        "Unsup-TTA": 91.54040404040404,
+        "Hindsight-Naive": 93.05555555555556,
+        "Hindsight-SoftBayes": 93.09163059163059,
+        "Hindsight-DualGate": 93.07359307359307,
+        "Hindsight-Oracle": 93.05555555555556
+      },
+      "0.05": {
+        "Static-NoAlign": 92.09956709956708,
+        "Static-OnlineAIRM": 90.20562770562772,
+        "Unsup-TTA": 91.54040404040404,
+        "Hindsight-Naive": 92.91125541125541,
+        "Hindsight-SoftBayes": 93.29004329004329,
+        "Hindsight-DualGate": 92.67676767676767,
+        "Hindsight-Oracle": 93.05555555555556
+      },
+      "0.1": {
+        "Static-NoAlign": 92.09956709956708,
+        "Static-OnlineAIRM": 90.20562770562772,
+        "Unsup-TTA": 91.54040404040404,
+        "Hindsight-Naive": 91.86507936507935,
+        "Hindsight-SoftBayes": 92.98340548340548,
+        "Hindsight-DualGate": 93.03751803751804,
+        "Hindsight-Oracle": 93.05555555555556
+      },
+      "0.15": {
+        "Static-NoAlign": 92.09956709956708,
+        "Static-OnlineAIRM": 90.20562770562772,
+        "Unsup-TTA": 91.54040404040404,
+        "Hindsight-Naive": 89.08730158730158,
+        "Hindsight-SoftBayes": 92.33405483405483,
+        "Hindsight-DualGate": 92.96536796536797,
+        "Hindsight-Oracle": 93.05555555555556
+      },
+      "0.2": {
+        "Static-NoAlign": 92.09956709956708,
+        "Static-OnlineAIRM": 90.20562770562772,
+        "Unsup-TTA": 91.54040404040404,
+        "Hindsight-Naive": 89.37590187590187,
+        "Hindsight-SoftBayes": 91.57647907647907,
+        "Hindsight-DualGate": 92.69480519480521,
+        "Hindsight-Oracle": 93.05555555555556
+      },
+      "0.25": {
+        "Static-NoAlign": 92.09956709956708,
+        "Static-OnlineAIRM": 90.20562770562772,
+        "Unsup-TTA": 91.54040404040404,
+        "Hindsight-Naive": 82.3953823953824,
+        "Hindsight-SoftBayes": 91.1976911976912,
+        "Hindsight-DualGate": 92.0995670995671,
+        "Hindsight-Oracle": 93.05555555555556
+      }
+    },
+    "24": {
+      "0.0": {
+        "Static-NoAlign": 75.37878787878788,
+        "Static-OnlineAIRM": 85.73232323232322,
+        "Unsup-TTA": 87.75252525252525,
+        "Hindsight-Naive": 95.86940836940836,
+        "Hindsight-SoftBayes": 95.67099567099568,
+        "Hindsight-DualGate": 94.96753246753246,
+        "Hindsight-Oracle": 95.86940836940836
+      },
+      "0.05": {
+        "Static-NoAlign": 75.37878787878788,
+        "Static-OnlineAIRM": 85.73232323232322,
+        "Unsup-TTA": 87.75252525252525,
+        "Hindsight-Naive": 94.76911976911977,
+        "Hindsight-SoftBayes": 95.12987012987014,
+        "Hindsight-DualGate": 94.51659451659452,
+        "Hindsight-Oracle": 95.86940836940836
+      },
+      "0.1": {
+        "Static-NoAlign": 75.37878787878788,
+        "Static-OnlineAIRM": 85.73232323232322,
+        "Unsup-TTA": 87.75252525252525,
+        "Hindsight-Naive": 88.16738816738818,
+        "Hindsight-SoftBayes": 91.75685425685425,
+        "Hindsight-DualGate": 92.82106782106781,
+        "Hindsight-Oracle": 95.86940836940836
+      },
+      "0.15": {
+        "Static-NoAlign": 75.37878787878788,
+        "Static-OnlineAIRM": 85.73232323232322,
+        "Unsup-TTA": 87.75252525252525,
+        "Hindsight-Naive": 88.8888888888889,
+        "Hindsight-SoftBayes": 93.01948051948052,
+        "Hindsight-DualGate": 93.97546897546897,
+        "Hindsight-Oracle": 95.86940836940836
+      },
+      "0.2": {
+        "Static-NoAlign": 75.37878787878788,
+        "Static-OnlineAIRM": 85.73232323232322,
+        "Unsup-TTA": 87.75252525252525,
+        "Hindsight-Naive": 91.34199134199135,
+        "Hindsight-SoftBayes": 93.41630591630592,
+        "Hindsight-DualGate": 92.89321789321791,
+        "Hindsight-Oracle": 95.86940836940836
+      },
+      "0.25": {
+        "Static-NoAlign": 75.37878787878788,
+        "Static-OnlineAIRM": 85.73232323232322,
+        "Unsup-TTA": 87.75252525252525,
+        "Hindsight-Naive": 85.85858585858587,
+        "Hindsight-SoftBayes": 93.54256854256853,
+        "Hindsight-DualGate": 94.02958152958153,
+        "Hindsight-Oracle": 95.86940836940836
+      }
+    },
+    "25": {
+      "0.0": {
+        "Static-NoAlign": 92.15367965367966,
+        "Static-OnlineAIRM": 88.79870129870129,
+        "Unsup-TTA": 92.64069264069263,
+        "Hindsight-Naive": 95.14790764790764,
+        "Hindsight-SoftBayes": 95.1839826839827,
+        "Hindsight-DualGate": 95.23809523809524,
+        "Hindsight-Oracle": 95.14790764790764
+      },
+      "0.05": {
+        "Static-NoAlign": 92.15367965367966,
+        "Static-OnlineAIRM": 88.79870129870129,
+        "Unsup-TTA": 92.64069264069263,
+        "Hindsight-Naive": 94.44444444444446,
+        "Hindsight-SoftBayes": 95.03968253968254,
+        "Hindsight-DualGate": 95.00360750360751,
+        "Hindsight-Oracle": 95.14790764790764
+      },
+      "0.1": {
+        "Static-NoAlign": 92.15367965367966,
+        "Static-OnlineAIRM": 88.79870129870129,
+        "Unsup-TTA": 92.64069264069263,
+        "Hindsight-Naive": 92.17171717171716,
+        "Hindsight-SoftBayes": 93.83116883116884,
+        "Hindsight-DualGate": 94.08369408369408,
+        "Hindsight-Oracle": 95.14790764790764
+      },
+      "0.15": {
+        "Static-NoAlign": 92.15367965367966,
+        "Static-OnlineAIRM": 88.79870129870129,
+        "Unsup-TTA": 92.64069264069263,
+        "Hindsight-Naive": 93.5064935064935,
+        "Hindsight-SoftBayes": 95.03968253968254,
+        "Hindsight-DualGate": 94.78715728715729,
+        "Hindsight-Oracle": 95.14790764790764
+      },
+      "0.2": {
+        "Static-NoAlign": 92.15367965367966,
+        "Static-OnlineAIRM": 88.79870129870129,
+        "Unsup-TTA": 92.64069264069263,
+        "Hindsight-Naive": 88.20346320346322,
+        "Hindsight-SoftBayes": 93.65079365079366,
+        "Hindsight-DualGate": 94.67893217893216,
+        "Hindsight-Oracle": 95.14790764790764
+      },
+      "0.25": {
+        "Static-NoAlign": 92.15367965367966,
+        "Static-OnlineAIRM": 88.79870129870129,
+        "Unsup-TTA": 92.64069264069263,
+        "Hindsight-Naive": 85.53391053391054,
+        "Hindsight-SoftBayes": 92.08152958152958,
+        "Hindsight-DualGate": 93.83116883116882,
+        "Hindsight-Oracle": 95.14790764790764
+      }
+    },
+    "26": {
+      "0.0": {
+        "Static-NoAlign": 82.90043290043289,
+        "Static-OnlineAIRM": 84.92063492063492,
+        "Unsup-TTA": 90.31385281385282,
+        "Hindsight-Naive": 93.66883116883116,
+        "Hindsight-SoftBayes": 93.5064935064935,
+        "Hindsight-DualGate": 93.36219336219337,
+        "Hindsight-Oracle": 93.66883116883116
+      },
+      "0.05": {
+        "Static-NoAlign": 82.90043290043289,
+        "Static-OnlineAIRM": 84.92063492063492,
+        "Unsup-TTA": 90.31385281385282,
+        "Hindsight-Naive": 89.93506493506493,
+        "Hindsight-SoftBayes": 92.37012987012986,
+        "Hindsight-DualGate": 92.6948051948052,
+        "Hindsight-Oracle": 93.66883116883116
+      },
+      "0.1": {
+        "Static-NoAlign": 82.90043290043289,
+        "Static-OnlineAIRM": 84.92063492063492,
+        "Unsup-TTA": 90.31385281385282,
+        "Hindsight-Naive": 87.93290043290044,
+        "Hindsight-SoftBayes": 93.18181818181817,
+        "Hindsight-DualGate": 93.52453102453103,
+        "Hindsight-Oracle": 93.66883116883116
+      },
+      "0.15": {
+        "Static-NoAlign": 82.90043290043289,
+        "Static-OnlineAIRM": 84.92063492063492,
+        "Unsup-TTA": 90.31385281385282,
+        "Hindsight-Naive": 88.67243867243867,
+        "Hindsight-SoftBayes": 93.3982683982684,
+        "Hindsight-DualGate": 92.83910533910534,
+        "Hindsight-Oracle": 93.66883116883116
+      },
+      "0.2": {
+        "Static-NoAlign": 82.90043290043289,
+        "Static-OnlineAIRM": 84.92063492063492,
+        "Unsup-TTA": 90.31385281385282,
+        "Hindsight-Naive": 81.38528138528137,
+        "Hindsight-SoftBayes": 90.2056277056277,
+        "Hindsight-DualGate": 90.62049062049061,
+        "Hindsight-Oracle": 93.66883116883116
+      },
+      "0.25": {
+        "Static-NoAlign": 82.90043290043289,
+        "Static-OnlineAIRM": 84.92063492063492,
+        "Unsup-TTA": 90.31385281385282,
+        "Hindsight-Naive": 76.13636363636364,
+        "Hindsight-SoftBayes": 88.6904761904762,
+        "Hindsight-DualGate": 89.71861471861472,
+        "Hindsight-Oracle": 93.66883116883116
+      }
+    },
+    "27": {
+      "0.0": {
+        "Static-NoAlign": 92.04545454545455,
+        "Static-OnlineAIRM": 88.97907647907648,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 92.49639249639249,
+        "Hindsight-SoftBayes": 92.53246753246754,
+        "Hindsight-DualGate": 92.51443001443,
+        "Hindsight-Oracle": 92.49639249639249
+      },
+      "0.05": {
+        "Static-NoAlign": 92.04545454545455,
+        "Static-OnlineAIRM": 88.97907647907648,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 92.31601731601732,
+        "Hindsight-SoftBayes": 92.51443001443,
+        "Hindsight-DualGate": 92.47835497835497,
+        "Hindsight-Oracle": 92.49639249639249
+      },
+      "0.1": {
+        "Static-NoAlign": 92.04545454545455,
+        "Static-OnlineAIRM": 88.97907647907648,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 92.09956709956712,
+        "Hindsight-SoftBayes": 92.35209235209236,
+        "Hindsight-DualGate": 92.44227994227994,
+        "Hindsight-Oracle": 92.49639249639249
+      },
+      "0.15": {
+        "Static-NoAlign": 92.04545454545455,
+        "Static-OnlineAIRM": 88.97907647907648,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 90.18759018759017,
+        "Hindsight-SoftBayes": 92.5865800865801,
+        "Hindsight-DualGate": 92.42424242424242,
+        "Hindsight-Oracle": 92.49639249639249
+      },
+      "0.2": {
+        "Static-NoAlign": 92.04545454545455,
+        "Static-OnlineAIRM": 88.97907647907648,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 89.95310245310246,
+        "Hindsight-SoftBayes": 92.49639249639249,
+        "Hindsight-DualGate": 92.76695526695526,
+        "Hindsight-Oracle": 92.49639249639249
+      },
+      "0.25": {
+        "Static-NoAlign": 92.04545454545455,
+        "Static-OnlineAIRM": 88.97907647907648,
+        "Unsup-TTA": 92.22582972582973,
+        "Hindsight-Naive": 89.7005772005772,
+        "Hindsight-SoftBayes": 91.99134199134198,
+        "Hindsight-DualGate": 92.4062049062049,
+        "Hindsight-Oracle": 92.49639249639249
+      }
+    },
+    "28": {
+      "0.0": {
+        "Static-NoAlign": 98.53896103896103,
+        "Static-OnlineAIRM": 95.4004329004329,
+        "Unsup-TTA": 99.58513708513709,
+        "Hindsight-Naive": 99.80158730158729,
+        "Hindsight-SoftBayes": 99.78354978354979,
+        "Hindsight-DualGate": 99.80158730158729,
+        "Hindsight-Oracle": 99.80158730158729
+      },
+      "0.05": {
+        "Static-NoAlign": 98.53896103896103,
+        "Static-OnlineAIRM": 95.4004329004329,
+        "Unsup-TTA": 99.58513708513709,
+        "Hindsight-Naive": 97.88961038961038,
+        "Hindsight-SoftBayes": 99.78354978354979,
+        "Hindsight-DualGate": 99.74747474747475,
+        "Hindsight-Oracle": 99.80158730158729
+      },
+      "0.1": {
+        "Static-NoAlign": 98.53896103896103,
+        "Static-OnlineAIRM": 95.4004329004329,
+        "Unsup-TTA": 99.58513708513709,
+        "Hindsight-Naive": 97.52886002886004,
+        "Hindsight-SoftBayes": 99.81962481962482,
+        "Hindsight-DualGate": 99.76551226551226,
+        "Hindsight-Oracle": 99.80158730158729
+      },
+      "0.15": {
+        "Static-NoAlign": 98.53896103896103,
+        "Static-OnlineAIRM": 95.4004329004329,
+        "Unsup-TTA": 99.58513708513709,
+        "Hindsight-Naive": 97.52886002886002,
+        "Hindsight-SoftBayes": 99.47691197691198,
+        "Hindsight-DualGate": 99.54906204906206,
+        "Hindsight-Oracle": 99.80158730158729
+      },
+      "0.2": {
+        "Static-NoAlign": 98.53896103896103,
+        "Static-OnlineAIRM": 95.4004329004329,
+        "Unsup-TTA": 99.58513708513709,
+        "Hindsight-Naive": 97.38455988455989,
+        "Hindsight-SoftBayes": 99.71139971139972,
+        "Hindsight-DualGate": 99.67532467532469,
+        "Hindsight-Oracle": 99.80158730158729
+      },
+      "0.25": {
+        "Static-NoAlign": 98.53896103896103,
+        "Static-OnlineAIRM": 95.4004329004329,
+        "Unsup-TTA": 99.58513708513709,
+        "Hindsight-Naive": 93.74098124098123,
+        "Hindsight-SoftBayes": 99.45887445887446,
+        "Hindsight-DualGate": 99.45887445887446,
+        "Hindsight-Oracle": 99.80158730158729
+      }
+    },
+    "29": {
+      "0.0": {
+        "Static-NoAlign": 87.93290043290044,
+        "Static-OnlineAIRM": 92.33405483405484,
+        "Unsup-TTA": 93.1096681096681,
+        "Hindsight-Naive": 97.47474747474746,
+        "Hindsight-SoftBayes": 96.87950937950937,
+        "Hindsight-DualGate": 96.68109668109668,
+        "Hindsight-Oracle": 97.47474747474746
+      },
+      "0.05": {
+        "Static-NoAlign": 87.93290043290044,
+        "Static-OnlineAIRM": 92.33405483405484,
+        "Unsup-TTA": 93.1096681096681,
+        "Hindsight-Naive": 97.40259740259741,
+        "Hindsight-SoftBayes": 96.91558441558442,
+        "Hindsight-DualGate": 96.57287157287158,
+        "Hindsight-Oracle": 97.47474747474746
+      },
+      "0.1": {
+        "Static-NoAlign": 87.93290043290044,
+        "Static-OnlineAIRM": 92.33405483405484,
+        "Unsup-TTA": 93.1096681096681,
+        "Hindsight-Naive": 94.22799422799422,
+        "Hindsight-SoftBayes": 96.4105339105339,
+        "Hindsight-DualGate": 95.85137085137085,
+        "Hindsight-Oracle": 97.47474747474746
+      },
+      "0.15": {
+        "Static-NoAlign": 87.93290043290044,
+        "Static-OnlineAIRM": 92.33405483405484,
+        "Unsup-TTA": 93.1096681096681,
+        "Hindsight-Naive": 94.33621933621934,
+        "Hindsight-SoftBayes": 96.64502164502164,
+        "Hindsight-DualGate": 96.3924963924964,
+        "Hindsight-Oracle": 97.47474747474746
+      },
+      "0.2": {
+        "Static-NoAlign": 87.93290043290044,
+        "Static-OnlineAIRM": 92.33405483405484,
+        "Unsup-TTA": 93.1096681096681,
+        "Hindsight-Naive": 88.8167388167388,
+        "Hindsight-SoftBayes": 95.54473304473304,
+        "Hindsight-DualGate": 94.67893217893216,
+        "Hindsight-Oracle": 97.47474747474746
+      },
+      "0.25": {
+        "Static-NoAlign": 87.93290043290044,
+        "Static-OnlineAIRM": 92.33405483405484,
+        "Unsup-TTA": 93.1096681096681,
+        "Hindsight-Naive": 89.05122655122655,
+        "Hindsight-SoftBayes": 94.96753246753246,
+        "Hindsight-DualGate": 95.97763347763346,
+        "Hindsight-Oracle": 97.47474747474746
+      }
+    },
+    "30": {
+      "0.0": {
+        "Static-NoAlign": 96.37445887445888,
+        "Static-OnlineAIRM": 95.63492063492062,
+        "Unsup-TTA": 96.44660894660895,
+        "Hindsight-Naive": 98.43073593073593,
+        "Hindsight-SoftBayes": 98.30447330447332,
+        "Hindsight-DualGate": 97.85353535353535,
+        "Hindsight-Oracle": 98.43073593073593
+      },
+      "0.05": {
+        "Static-NoAlign": 96.37445887445888,
+        "Static-OnlineAIRM": 95.63492063492062,
+        "Unsup-TTA": 96.44660894660895,
+        "Hindsight-Naive": 95.25613275613277,
+        "Hindsight-SoftBayes": 97.43867243867244,
+        "Hindsight-DualGate": 97.3124098124098,
+        "Hindsight-Oracle": 98.43073593073593
+      },
+      "0.1": {
+        "Static-NoAlign": 96.37445887445888,
+        "Static-OnlineAIRM": 95.63492063492062,
+        "Unsup-TTA": 96.44660894660895,
+        "Hindsight-Naive": 93.63275613275613,
+        "Hindsight-SoftBayes": 97.00577200577199,
+        "Hindsight-DualGate": 97.11399711399713,
+        "Hindsight-Oracle": 98.43073593073593
+      },
+      "0.15": {
+        "Static-NoAlign": 96.37445887445888,
+        "Static-OnlineAIRM": 95.63492063492062,
+        "Unsup-TTA": 96.44660894660895,
+        "Hindsight-Naive": 96.68109668109668,
+        "Hindsight-SoftBayes": 98.37662337662339,
+        "Hindsight-DualGate": 97.87157287157288,
+        "Hindsight-Oracle": 98.43073593073593
+      },
+      "0.2": {
+        "Static-NoAlign": 96.37445887445888,
+        "Static-OnlineAIRM": 95.63492063492062,
+        "Unsup-TTA": 96.44660894660895,
+        "Hindsight-Naive": 93.23593073593072,
+        "Hindsight-SoftBayes": 97.74531024531025,
+        "Hindsight-DualGate": 97.67316017316017,
+        "Hindsight-Oracle": 98.43073593073593
+      },
+      "0.25": {
+        "Static-NoAlign": 96.37445887445888,
+        "Static-OnlineAIRM": 95.63492063492062,
+        "Unsup-TTA": 96.44660894660895,
+        "Hindsight-Naive": 94.69696969696969,
+        "Hindsight-SoftBayes": 98.06998556998558,
+        "Hindsight-DualGate": 97.56493506493507,
+        "Hindsight-Oracle": 98.43073593073593
+      }
+    },
+    "31": {
+      "0.0": {
+        "Static-NoAlign": 78.13852813852814,
+        "Static-OnlineAIRM": 95.81529581529581,
+        "Unsup-TTA": 96.57287157287158,
+        "Hindsight-Naive": 96.82539682539682,
+        "Hindsight-SoftBayes": 96.78932178932178,
+        "Hindsight-DualGate": 96.82539682539682,
+        "Hindsight-Oracle": 96.82539682539682
+      },
+      "0.05": {
+        "Static-NoAlign": 78.13852813852814,
+        "Static-OnlineAIRM": 95.81529581529581,
+        "Unsup-TTA": 96.57287157287158,
+        "Hindsight-Naive": 96.51875901875901,
+        "Hindsight-SoftBayes": 96.71717171717171,
+        "Hindsight-DualGate": 96.69913419913418,
+        "Hindsight-Oracle": 96.82539682539682
+      },
+      "0.1": {
+        "Static-NoAlign": 78.13852813852814,
+        "Static-OnlineAIRM": 95.81529581529581,
+        "Unsup-TTA": 96.57287157287158,
+        "Hindsight-Naive": 95.36435786435787,
+        "Hindsight-SoftBayes": 96.5007215007215,
+        "Hindsight-DualGate": 96.73520923520924,
+        "Hindsight-Oracle": 96.82539682539682
+      },
+      "0.15": {
+        "Static-NoAlign": 78.13852813852814,
+        "Static-OnlineAIRM": 95.81529581529581,
+        "Unsup-TTA": 96.57287157287158,
+        "Hindsight-Naive": 93.7049062049062,
+        "Hindsight-SoftBayes": 96.1940836940837,
+        "Hindsight-DualGate": 96.80735930735932,
+        "Hindsight-Oracle": 96.82539682539682
+      },
+      "0.2": {
+        "Static-NoAlign": 78.13852813852814,
+        "Static-OnlineAIRM": 95.81529581529581,
+        "Unsup-TTA": 96.57287157287158,
+        "Hindsight-Naive": 93.54256854256853,
+        "Hindsight-SoftBayes": 96.2121212121212,
+        "Hindsight-DualGate": 96.8073593073593,
+        "Hindsight-Oracle": 96.82539682539682
+      },
+      "0.25": {
+        "Static-NoAlign": 78.13852813852814,
+        "Static-OnlineAIRM": 95.81529581529581,
+        "Unsup-TTA": 96.57287157287158,
+        "Hindsight-Naive": 92.08152958152958,
+        "Hindsight-SoftBayes": 95.508658008658,
+        "Hindsight-DualGate": 96.86147186147188,
+        "Hindsight-Oracle": 96.82539682539682
+      }
+    },
+    "32": {
+      "0.0": {
+        "Static-NoAlign": 73.05194805194805,
+        "Static-OnlineAIRM": 78.21067821067821,
+        "Unsup-TTA": 80.37518037518038,
+        "Hindsight-Naive": 84.93867243867244,
+        "Hindsight-SoftBayes": 84.90259740259741,
+        "Hindsight-DualGate": 84.52380952380953,
+        "Hindsight-Oracle": 84.93867243867244
+      },
+      "0.05": {
+        "Static-NoAlign": 73.05194805194805,
+        "Static-OnlineAIRM": 78.21067821067821,
+        "Unsup-TTA": 80.37518037518038,
+        "Hindsight-Naive": 82.53968253968254,
+        "Hindsight-SoftBayes": 84.4877344877345,
+        "Hindsight-DualGate": 84.14502164502166,
+        "Hindsight-Oracle": 84.93867243867244
+      },
+      "0.1": {
+        "Static-NoAlign": 73.05194805194805,
+        "Static-OnlineAIRM": 78.21067821067821,
+        "Unsup-TTA": 80.37518037518038,
+        "Hindsight-Naive": 81.11471861471861,
+        "Hindsight-SoftBayes": 83.74819624819625,
+        "Hindsight-DualGate": 83.76623376623378,
+        "Hindsight-Oracle": 84.93867243867244
+      },
+      "0.15": {
+        "Static-NoAlign": 73.05194805194805,
+        "Static-OnlineAIRM": 78.21067821067821,
+        "Unsup-TTA": 80.37518037518038,
+        "Hindsight-Naive": 78.4992784992785,
+        "Hindsight-SoftBayes": 82.35930735930737,
+        "Hindsight-DualGate": 83.44155844155844,
+        "Hindsight-Oracle": 84.93867243867244
+      },
+      "0.2": {
+        "Static-NoAlign": 73.05194805194805,
+        "Static-OnlineAIRM": 78.21067821067821,
+        "Unsup-TTA": 80.37518037518038,
+        "Hindsight-Naive": 76.56926406926407,
+        "Hindsight-SoftBayes": 81.43939393939394,
+        "Hindsight-DualGate": 82.05266955266954,
+        "Hindsight-Oracle": 84.93867243867244
+      },
+      "0.25": {
+        "Static-NoAlign": 73.05194805194805,
+        "Static-OnlineAIRM": 78.21067821067821,
+        "Unsup-TTA": 80.37518037518038,
+        "Hindsight-Naive": 79.27489177489178,
+        "Hindsight-SoftBayes": 81.92640692640693,
+        "Hindsight-DualGate": 83.87445887445888,
+        "Hindsight-Oracle": 84.93867243867244
+      }
+    },
+    "33": {
+      "0.0": {
+        "Static-NoAlign": 88.63636363636363,
+        "Static-OnlineAIRM": 89.68253968253968,
+        "Unsup-TTA": 93.19985569985572,
+        "Hindsight-Naive": 94.22799422799422,
+        "Hindsight-SoftBayes": 94.26406926406928,
+        "Hindsight-DualGate": 94.26406926406928,
+        "Hindsight-Oracle": 94.22799422799422
+      },
+      "0.05": {
+        "Static-NoAlign": 88.63636363636363,
+        "Static-OnlineAIRM": 89.68253968253968,
+        "Unsup-TTA": 93.19985569985572,
+        "Hindsight-Naive": 93.29004329004329,
+        "Hindsight-SoftBayes": 94.20995670995671,
+        "Hindsight-DualGate": 94.13780663780663,
+        "Hindsight-Oracle": 94.22799422799422
+      },
+      "0.1": {
+        "Static-NoAlign": 88.63636363636363,
+        "Static-OnlineAIRM": 89.68253968253968,
+        "Unsup-TTA": 93.19985569985572,
+        "Hindsight-Naive": 92.35209235209236,
+        "Hindsight-SoftBayes": 94.011544011544,
+        "Hindsight-DualGate": 94.35425685425685,
+        "Hindsight-Oracle": 94.22799422799422
+      },
+      "0.15": {
+        "Static-NoAlign": 88.63636363636363,
+        "Static-OnlineAIRM": 89.68253968253968,
+        "Unsup-TTA": 93.19985569985572,
+        "Hindsight-Naive": 90.83694083694085,
+        "Hindsight-SoftBayes": 93.18181818181819,
+        "Hindsight-DualGate": 94.08369408369408,
+        "Hindsight-Oracle": 94.22799422799422
+      },
+      "0.2": {
+        "Static-NoAlign": 88.63636363636363,
+        "Static-OnlineAIRM": 89.68253968253968,
+        "Unsup-TTA": 93.19985569985572,
+        "Hindsight-Naive": 86.47186147186147,
+        "Hindsight-SoftBayes": 91.43217893217893,
+        "Hindsight-DualGate": 93.74098124098124,
+        "Hindsight-Oracle": 94.22799422799422
+      },
+      "0.25": {
+        "Static-NoAlign": 88.63636363636363,
+        "Static-OnlineAIRM": 89.68253968253968,
+        "Unsup-TTA": 93.19985569985572,
+        "Hindsight-Naive": 88.58225108225109,
+        "Hindsight-SoftBayes": 92.37012987012986,
+        "Hindsight-DualGate": 93.52453102453103,
+        "Hindsight-Oracle": 94.22799422799422
+      }
+    },
+    "34": {
+      "0.0": {
+        "Static-NoAlign": 91.77489177489178,
+        "Static-OnlineAIRM": 94.44444444444446,
+        "Unsup-TTA": 96.2121212121212,
+        "Hindsight-Naive": 99.51298701298701,
+        "Hindsight-SoftBayes": 99.33261183261185,
+        "Hindsight-DualGate": 98.80952380952381,
+        "Hindsight-Oracle": 99.51298701298701
+      },
+      "0.05": {
+        "Static-NoAlign": 91.77489177489178,
+        "Static-OnlineAIRM": 94.44444444444446,
+        "Unsup-TTA": 96.2121212121212,
+        "Hindsight-Naive": 98.98989898989898,
+        "Hindsight-SoftBayes": 99.20634920634922,
+        "Hindsight-DualGate": 98.57503607503607,
+        "Hindsight-Oracle": 99.51298701298701
+      },
+      "0.1": {
+        "Static-NoAlign": 91.77489177489178,
+        "Static-OnlineAIRM": 94.44444444444446,
+        "Unsup-TTA": 96.2121212121212,
+        "Hindsight-Naive": 98.32251082251082,
+        "Hindsight-SoftBayes": 98.5930735930736,
+        "Hindsight-DualGate": 98.46681096681095,
+        "Hindsight-Oracle": 99.51298701298701
+      },
+      "0.15": {
+        "Static-NoAlign": 91.77489177489178,
+        "Static-OnlineAIRM": 94.44444444444446,
+        "Unsup-TTA": 96.2121212121212,
+        "Hindsight-Naive": 96.48268398268398,
+        "Hindsight-SoftBayes": 98.41269841269842,
+        "Hindsight-DualGate": 98.39466089466089,
+        "Hindsight-Oracle": 99.51298701298701
+      },
+      "0.2": {
+        "Static-NoAlign": 91.77489177489178,
+        "Static-OnlineAIRM": 94.44444444444446,
+        "Unsup-TTA": 96.2121212121212,
+        "Hindsight-Naive": 92.51443001443003,
+        "Hindsight-SoftBayes": 97.05988455988457,
+        "Hindsight-DualGate": 98.28643578643579,
+        "Hindsight-Oracle": 99.51298701298701
+      },
+      "0.25": {
+        "Static-NoAlign": 91.77489177489178,
+        "Static-OnlineAIRM": 94.44444444444446,
+        "Unsup-TTA": 96.2121212121212,
+        "Hindsight-Naive": 94.35425685425685,
+        "Hindsight-SoftBayes": 96.89754689754689,
+        "Hindsight-DualGate": 97.25829725829726,
+        "Hindsight-Oracle": 99.51298701298701
+      }
+    },
+    "35": {
+      "0.0": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 98.75541125541126,
+        "Unsup-TTA": 98.8997113997114,
+        "Hindsight-Naive": 99.11616161616162,
+        "Hindsight-SoftBayes": 99.11616161616162,
+        "Hindsight-DualGate": 99.11616161616162,
+        "Hindsight-Oracle": 99.11616161616162
+      },
+      "0.05": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 98.75541125541126,
+        "Unsup-TTA": 98.8997113997114,
+        "Hindsight-Naive": 96.87950937950937,
+        "Hindsight-SoftBayes": 98.97186147186149,
+        "Hindsight-DualGate": 99.04401154401155,
+        "Hindsight-Oracle": 99.11616161616162
+      },
+      "0.1": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 98.75541125541126,
+        "Unsup-TTA": 98.8997113997114,
+        "Hindsight-Naive": 97.87157287157288,
+        "Hindsight-SoftBayes": 99.18831168831169,
+        "Hindsight-DualGate": 99.29653679653681,
+        "Hindsight-Oracle": 99.11616161616162
+      },
+      "0.15": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 98.75541125541126,
+        "Unsup-TTA": 98.8997113997114,
+        "Hindsight-Naive": 96.8073593073593,
+        "Hindsight-SoftBayes": 99.29653679653681,
+        "Hindsight-DualGate": 99.18831168831169,
+        "Hindsight-Oracle": 99.11616161616162
+      },
+      "0.2": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 98.75541125541126,
+        "Unsup-TTA": 98.8997113997114,
+        "Hindsight-Naive": 93.97546897546897,
+        "Hindsight-SoftBayes": 98.75541125541126,
+        "Hindsight-DualGate": 99.24242424242425,
+        "Hindsight-Oracle": 99.11616161616162
+      },
+      "0.25": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 98.75541125541126,
+        "Unsup-TTA": 98.8997113997114,
+        "Hindsight-Naive": 92.6948051948052,
+        "Hindsight-SoftBayes": 98.37662337662339,
+        "Hindsight-DualGate": 98.77344877344878,
+        "Hindsight-Oracle": 99.11616161616162
+      }
+    },
+    "36": {
+      "0.0": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.98989898989898,
+        "Hindsight-Naive": 99.06204906204907,
+        "Hindsight-SoftBayes": 99.06204906204907,
+        "Hindsight-DualGate": 99.06204906204907,
+        "Hindsight-Oracle": 99.06204906204907
+      },
+      "0.05": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.98989898989898,
+        "Hindsight-Naive": 99.04401154401155,
+        "Hindsight-SoftBayes": 99.06204906204907,
+        "Hindsight-DualGate": 99.06204906204907,
+        "Hindsight-Oracle": 99.06204906204907
+      },
+      "0.1": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.98989898989898,
+        "Hindsight-Naive": 97.83549783549783,
+        "Hindsight-SoftBayes": 99.08008658008659,
+        "Hindsight-DualGate": 99.08008658008659,
+        "Hindsight-Oracle": 99.06204906204907
+      },
+      "0.15": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.98989898989898,
+        "Hindsight-Naive": 98.08802308802308,
+        "Hindsight-SoftBayes": 99.0981240981241,
+        "Hindsight-DualGate": 99.0079365079365,
+        "Hindsight-Oracle": 99.06204906204907
+      },
+      "0.2": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.98989898989898,
+        "Hindsight-Naive": 98.05194805194806,
+        "Hindsight-SoftBayes": 99.11616161616162,
+        "Hindsight-DualGate": 99.06204906204907,
+        "Hindsight-Oracle": 99.06204906204907
+      },
+      "0.25": {
+        "Static-NoAlign": 97.83549783549783,
+        "Static-OnlineAIRM": 97.61904761904763,
+        "Unsup-TTA": 98.98989898989898,
+        "Hindsight-Naive": 95.95959595959596,
+        "Hindsight-SoftBayes": 98.97186147186147,
+        "Hindsight-DualGate": 99.0981240981241,
+        "Hindsight-Oracle": 99.06204906204907
+      }
+    },
+    "37": {
+      "0.0": {
+        "Static-NoAlign": 83.22510822510823,
+        "Static-OnlineAIRM": 90.54834054834055,
+        "Unsup-TTA": 93.18181818181819,
+        "Hindsight-Naive": 96.87950937950937,
+        "Hindsight-SoftBayes": 96.86147186147186,
+        "Hindsight-DualGate": 96.82539682539685,
+        "Hindsight-Oracle": 96.87950937950937
+      },
+      "0.05": {
+        "Static-NoAlign": 83.22510822510823,
+        "Static-OnlineAIRM": 90.54834054834055,
+        "Unsup-TTA": 93.18181818181819,
+        "Hindsight-Naive": 96.23015873015873,
+        "Hindsight-SoftBayes": 96.48268398268398,
+        "Hindsight-DualGate": 96.53679653679654,
+        "Hindsight-Oracle": 96.87950937950937
+      },
+      "0.1": {
+        "Static-NoAlign": 83.22510822510823,
+        "Static-OnlineAIRM": 90.54834054834055,
+        "Unsup-TTA": 93.18181818181819,
+        "Hindsight-Naive": 94.35425685425685,
+        "Hindsight-SoftBayes": 96.62698412698414,
+        "Hindsight-DualGate": 96.53679653679653,
+        "Hindsight-Oracle": 96.87950937950937
+      },
+      "0.15": {
+        "Static-NoAlign": 83.22510822510823,
+        "Static-OnlineAIRM": 90.54834054834055,
+        "Unsup-TTA": 93.18181818181819,
+        "Hindsight-Naive": 94.3903318903319,
+        "Hindsight-SoftBayes": 95.63492063492062,
+        "Hindsight-DualGate": 96.95165945165945,
+        "Hindsight-Oracle": 96.87950937950937
+      },
+      "0.2": {
+        "Static-NoAlign": 83.22510822510823,
+        "Static-OnlineAIRM": 90.54834054834055,
+        "Unsup-TTA": 93.18181818181819,
+        "Hindsight-Naive": 92.33405483405484,
+        "Hindsight-SoftBayes": 96.2121212121212,
+        "Hindsight-DualGate": 96.55483405483405,
+        "Hindsight-Oracle": 96.87950937950937
+      },
+      "0.25": {
+        "Static-NoAlign": 83.22510822510823,
+        "Static-OnlineAIRM": 90.54834054834055,
+        "Unsup-TTA": 93.18181818181819,
+        "Hindsight-Naive": 89.41197691197692,
+        "Hindsight-SoftBayes": 94.42640692640691,
+        "Hindsight-DualGate": 95.94155844155843,
+        "Hindsight-Oracle": 96.87950937950937
+      }
+    },
+    "38": {
+      "0.0": {
+        "Static-NoAlign": 91.61255411255411,
+        "Static-OnlineAIRM": 92.47835497835497,
+        "Unsup-TTA": 94.66089466089467,
+        "Hindsight-Naive": 99.26046176046175,
+        "Hindsight-SoftBayes": 99.26046176046175,
+        "Hindsight-DualGate": 99.26046176046175,
+        "Hindsight-Oracle": 99.26046176046175
+      },
+      "0.05": {
+        "Static-NoAlign": 91.61255411255411,
+        "Static-OnlineAIRM": 92.47835497835497,
+        "Unsup-TTA": 94.66089466089467,
+        "Hindsight-Naive": 98.75541125541126,
+        "Hindsight-SoftBayes": 99.08008658008657,
+        "Hindsight-DualGate": 99.13419913419914,
+        "Hindsight-Oracle": 99.26046176046175
+      },
+      "0.1": {
+        "Static-NoAlign": 91.61255411255411,
+        "Static-OnlineAIRM": 92.47835497835497,
+        "Unsup-TTA": 94.66089466089467,
+        "Hindsight-Naive": 95.34632034632034,
+        "Hindsight-SoftBayes": 97.92568542568542,
+        "Hindsight-DualGate": 98.48484848484848,
+        "Hindsight-Oracle": 99.26046176046175
+      },
+      "0.15": {
+        "Static-NoAlign": 91.61255411255411,
+        "Static-OnlineAIRM": 92.47835497835497,
+        "Unsup-TTA": 94.66089466089467,
+        "Hindsight-Naive": 95.22005772005771,
+        "Hindsight-SoftBayes": 98.32251082251082,
+        "Hindsight-DualGate": 98.79148629148631,
+        "Hindsight-Oracle": 99.26046176046175
+      },
+      "0.2": {
+        "Static-NoAlign": 91.61255411255411,
+        "Static-OnlineAIRM": 92.47835497835497,
+        "Unsup-TTA": 94.66089466089467,
+        "Hindsight-Naive": 92.53246753246752,
+        "Hindsight-SoftBayes": 98.57503607503607,
+        "Hindsight-DualGate": 98.73737373737373,
+        "Hindsight-Oracle": 99.26046176046175
+      },
+      "0.25": {
+        "Static-NoAlign": 91.61255411255411,
+        "Static-OnlineAIRM": 92.47835497835497,
+        "Unsup-TTA": 94.66089466089467,
+        "Hindsight-Naive": 90.54834054834055,
+        "Hindsight-SoftBayes": 96.46464646464648,
+        "Hindsight-DualGate": 98.75541125541126,
+        "Hindsight-Oracle": 99.26046176046175
+      }
+    },
+    "39": {
+      "0.0": {
+        "Static-NoAlign": 80.46536796536796,
+        "Static-OnlineAIRM": 82.5036075036075,
+        "Unsup-TTA": 86.5981240981241,
+        "Hindsight-Naive": 89.73665223665223,
+        "Hindsight-SoftBayes": 89.61038961038962,
+        "Hindsight-DualGate": 89.19552669552668,
+        "Hindsight-Oracle": 89.73665223665223
+      },
+      "0.05": {
+        "Static-NoAlign": 80.46536796536796,
+        "Static-OnlineAIRM": 82.5036075036075,
+        "Unsup-TTA": 86.5981240981241,
+        "Hindsight-Naive": 87.96897546897547,
+        "Hindsight-SoftBayes": 89.17748917748918,
+        "Hindsight-DualGate": 89.12337662337661,
+        "Hindsight-Oracle": 89.73665223665223
+      },
+      "0.1": {
+        "Static-NoAlign": 80.46536796536796,
+        "Static-OnlineAIRM": 82.5036075036075,
+        "Unsup-TTA": 86.5981240981241,
+        "Hindsight-Naive": 88.41991341991343,
+        "Hindsight-SoftBayes": 89.52020202020202,
+        "Hindsight-DualGate": 88.56421356421357,
+        "Hindsight-Oracle": 89.73665223665223
+      },
+      "0.15": {
+        "Static-NoAlign": 80.46536796536796,
+        "Static-OnlineAIRM": 82.5036075036075,
+        "Unsup-TTA": 86.5981240981241,
+        "Hindsight-Naive": 85.13708513708514,
+        "Hindsight-SoftBayes": 88.05916305916305,
+        "Hindsight-DualGate": 88.87085137085137,
+        "Hindsight-Oracle": 89.73665223665223
+      },
+      "0.2": {
+        "Static-NoAlign": 80.46536796536796,
+        "Static-OnlineAIRM": 82.5036075036075,
+        "Unsup-TTA": 86.5981240981241,
+        "Hindsight-Naive": 85.76839826839829,
+        "Hindsight-SoftBayes": 88.47402597402599,
+        "Hindsight-DualGate": 89.05122655122655,
+        "Hindsight-Oracle": 89.73665223665223
+      },
+      "0.25": {
+        "Static-NoAlign": 80.46536796536796,
+        "Static-OnlineAIRM": 82.5036075036075,
+        "Unsup-TTA": 86.5981240981241,
+        "Hindsight-Naive": 86.02092352092352,
+        "Hindsight-SoftBayes": 88.7085137085137,
+        "Hindsight-DualGate": 88.94300144300144,
+        "Hindsight-Oracle": 89.73665223665223
+      }
+    },
+    "40": {
+      "0.0": {
+        "Static-NoAlign": 74.78354978354977,
+        "Static-OnlineAIRM": 77.95815295815295,
+        "Unsup-TTA": 83.6940836940837,
+        "Hindsight-Naive": 88.34776334776335,
+        "Hindsight-SoftBayes": 88.63636363636363,
+        "Hindsight-DualGate": 88.47402597402599,
+        "Hindsight-Oracle": 88.34776334776335
+      },
+      "0.05": {
+        "Static-NoAlign": 74.78354978354977,
+        "Static-OnlineAIRM": 77.95815295815295,
+        "Unsup-TTA": 83.6940836940837,
+        "Hindsight-Naive": 87.01298701298701,
+        "Hindsight-SoftBayes": 87.98701298701299,
+        "Hindsight-DualGate": 88.45598845598846,
+        "Hindsight-Oracle": 88.34776334776335
+      },
+      "0.1": {
+        "Static-NoAlign": 74.78354978354977,
+        "Static-OnlineAIRM": 77.95815295815295,
+        "Unsup-TTA": 83.6940836940837,
+        "Hindsight-Naive": 86.76046176046175,
+        "Hindsight-SoftBayes": 88.47402597402596,
+        "Hindsight-DualGate": 88.14935064935065,
+        "Hindsight-Oracle": 88.34776334776335
+      },
+      "0.15": {
+        "Static-NoAlign": 74.78354978354977,
+        "Static-OnlineAIRM": 77.95815295815295,
+        "Unsup-TTA": 83.6940836940837,
+        "Hindsight-Naive": 80.0865800865801,
+        "Hindsight-SoftBayes": 87.06709956709956,
+        "Hindsight-DualGate": 87.69841269841271,
+        "Hindsight-Oracle": 88.34776334776335
+      },
+      "0.2": {
+        "Static-NoAlign": 74.78354978354977,
+        "Static-OnlineAIRM": 77.95815295815295,
+        "Unsup-TTA": 83.6940836940837,
+        "Hindsight-Naive": 84.3073593073593,
+        "Hindsight-SoftBayes": 86.90476190476188,
+        "Hindsight-DualGate": 88.04112554112555,
+        "Hindsight-Oracle": 88.34776334776335
+      },
+      "0.25": {
+        "Static-NoAlign": 74.78354978354977,
+        "Static-OnlineAIRM": 77.95815295815295,
+        "Unsup-TTA": 83.6940836940837,
+        "Hindsight-Naive": 81.81818181818183,
+        "Hindsight-SoftBayes": 86.45382395382397,
+        "Hindsight-DualGate": 87.04906204906206,
+        "Hindsight-Oracle": 88.34776334776335
+      }
+    },
+    "41": {
+      "0.0": {
+        "Static-NoAlign": 95.61688311688312,
+        "Static-OnlineAIRM": 96.93362193362195,
+        "Unsup-TTA": 98.502886002886,
+        "Hindsight-Naive": 98.17821067821068,
+        "Hindsight-SoftBayes": 98.17821067821068,
+        "Hindsight-DualGate": 98.17821067821068,
+        "Hindsight-Oracle": 98.17821067821068
+      },
+      "0.05": {
+        "Static-NoAlign": 95.61688311688312,
+        "Static-OnlineAIRM": 96.93362193362195,
+        "Unsup-TTA": 98.502886002886,
+        "Hindsight-Naive": 97.27633477633476,
+        "Hindsight-SoftBayes": 97.8174603174603,
+        "Hindsight-DualGate": 98.26839826839826,
+        "Hindsight-Oracle": 98.17821067821068
+      },
+      "0.1": {
+        "Static-NoAlign": 95.61688311688312,
+        "Static-OnlineAIRM": 96.93362193362195,
+        "Unsup-TTA": 98.502886002886,
+        "Hindsight-Naive": 97.04184704184705,
+        "Hindsight-SoftBayes": 98.08802308802309,
+        "Hindsight-DualGate": 98.37662337662336,
+        "Hindsight-Oracle": 98.17821067821068
+      },
+      "0.15": {
+        "Static-NoAlign": 95.61688311688312,
+        "Static-OnlineAIRM": 96.93362193362195,
+        "Unsup-TTA": 98.502886002886,
+        "Hindsight-Naive": 94.8953823953824,
+        "Hindsight-SoftBayes": 98.35858585858585,
+        "Hindsight-DualGate": 98.28643578643579,
+        "Hindsight-Oracle": 98.17821067821068
+      },
+      "0.2": {
+        "Static-NoAlign": 95.61688311688312,
+        "Static-OnlineAIRM": 96.93362193362195,
+        "Unsup-TTA": 98.502886002886,
+        "Hindsight-Naive": 94.87734487734487,
+        "Hindsight-SoftBayes": 98.19624819624819,
+        "Hindsight-DualGate": 98.28643578643579,
+        "Hindsight-Oracle": 98.17821067821068
+      },
+      "0.25": {
+        "Static-NoAlign": 95.61688311688312,
+        "Static-OnlineAIRM": 96.93362193362195,
+        "Unsup-TTA": 98.502886002886,
+        "Hindsight-Naive": 93.34415584415585,
+        "Hindsight-SoftBayes": 98.35858585858585,
+        "Hindsight-DualGate": 98.35858585858585,
+        "Hindsight-Oracle": 98.17821067821068
+      }
+    },
+    "42": {
+      "0.0": {
+        "Static-NoAlign": 89.23160173160174,
+        "Static-OnlineAIRM": 87.12121212121212,
+        "Unsup-TTA": 91.34199134199135,
+        "Hindsight-Naive": 94.49855699855699,
+        "Hindsight-SoftBayes": 94.42640692640693,
+        "Hindsight-DualGate": 94.28210678210678,
+        "Hindsight-Oracle": 94.49855699855699
+      },
+      "0.05": {
+        "Static-NoAlign": 89.23160173160174,
+        "Static-OnlineAIRM": 87.12121212121212,
+        "Unsup-TTA": 91.34199134199135,
+        "Hindsight-Naive": 93.56060606060606,
+        "Hindsight-SoftBayes": 94.33621933621934,
+        "Hindsight-DualGate": 94.3903318903319,
+        "Hindsight-Oracle": 94.49855699855699
+      },
+      "0.1": {
+        "Static-NoAlign": 89.23160173160174,
+        "Static-OnlineAIRM": 87.12121212121212,
+        "Unsup-TTA": 91.34199134199135,
+        "Hindsight-Naive": 92.06349206349205,
+        "Hindsight-SoftBayes": 93.72294372294374,
+        "Hindsight-DualGate": 93.70490620490621,
+        "Hindsight-Oracle": 94.49855699855699
+      },
+      "0.15": {
+        "Static-NoAlign": 89.23160173160174,
+        "Static-OnlineAIRM": 87.12121212121212,
+        "Unsup-TTA": 91.34199134199135,
+        "Hindsight-Naive": 90.02525252525253,
+        "Hindsight-SoftBayes": 93.75901875901873,
+        "Hindsight-DualGate": 94.24603174603175,
+        "Hindsight-Oracle": 94.49855699855699
+      },
+      "0.2": {
+        "Static-NoAlign": 89.23160173160174,
+        "Static-OnlineAIRM": 87.12121212121212,
+        "Unsup-TTA": 91.34199134199135,
+        "Hindsight-Naive": 93.12770562770565,
+        "Hindsight-SoftBayes": 94.60678210678209,
+        "Hindsight-DualGate": 94.31818181818181,
+        "Hindsight-Oracle": 94.49855699855699
+      },
+      "0.25": {
+        "Static-NoAlign": 89.23160173160174,
+        "Static-OnlineAIRM": 87.12121212121212,
+        "Unsup-TTA": 91.34199134199135,
+        "Hindsight-Naive": 87.57215007215007,
+        "Hindsight-SoftBayes": 92.55050505050507,
+        "Hindsight-DualGate": 93.52453102453102,
+        "Hindsight-Oracle": 94.49855699855699
+      }
+    },
+    "43": {
+      "0.0": {
+        "Static-NoAlign": 98.26839826839829,
+        "Static-OnlineAIRM": 98.55699855699855,
+        "Unsup-TTA": 99.20634920634922,
+        "Hindsight-Naive": 99.27849927849927,
+        "Hindsight-SoftBayes": 99.24242424242425,
+        "Hindsight-DualGate": 99.24242424242425,
+        "Hindsight-Oracle": 99.27849927849927
+      },
+      "0.05": {
+        "Static-NoAlign": 98.26839826839829,
+        "Static-OnlineAIRM": 98.55699855699855,
+        "Unsup-TTA": 99.20634920634922,
+        "Hindsight-Naive": 98.8997113997114,
+        "Hindsight-SoftBayes": 99.35064935064935,
+        "Hindsight-DualGate": 99.35064935064935,
+        "Hindsight-Oracle": 99.27849927849927
+      },
+      "0.1": {
+        "Static-NoAlign": 98.26839826839829,
+        "Static-OnlineAIRM": 98.55699855699855,
+        "Unsup-TTA": 99.20634920634922,
+        "Hindsight-Naive": 98.61111111111113,
+        "Hindsight-SoftBayes": 99.47691197691198,
+        "Hindsight-DualGate": 99.3867243867244,
+        "Hindsight-Oracle": 99.27849927849927
+      },
+      "0.15": {
+        "Static-NoAlign": 98.26839826839829,
+        "Static-OnlineAIRM": 98.55699855699855,
+        "Unsup-TTA": 99.20634920634922,
+        "Hindsight-Naive": 98.46681096681097,
+        "Hindsight-SoftBayes": 99.13419913419914,
+        "Hindsight-DualGate": 99.06204906204907,
+        "Hindsight-Oracle": 99.27849927849927
+      },
+      "0.2": {
+        "Static-NoAlign": 98.26839826839829,
+        "Static-OnlineAIRM": 98.55699855699855,
+        "Unsup-TTA": 99.20634920634922,
+        "Hindsight-Naive": 96.59090909090908,
+        "Hindsight-SoftBayes": 99.49494949494948,
+        "Hindsight-DualGate": 99.24242424242425,
+        "Hindsight-Oracle": 99.27849927849927
+      },
+      "0.25": {
+        "Static-NoAlign": 98.26839826839829,
+        "Static-OnlineAIRM": 98.55699855699855,
+        "Unsup-TTA": 99.20634920634922,
+        "Hindsight-Naive": 96.08585858585859,
+        "Hindsight-SoftBayes": 99.13419913419914,
+        "Hindsight-DualGate": 99.06204906204907,
+        "Hindsight-Oracle": 99.27849927849927
+      }
+    }
+  },
+  "db6": {
+    "1": {
+      "0.0": {
+        "Static-NoAlign": 65.67129629629629,
+        "Static-OnlineAIRM": 72.73148148148148,
+        "Unsup-TTA": 72.90895061728395,
+        "Hindsight-Naive": 79.2824074074074,
+        "Hindsight-SoftBayes": 79.08179012345678,
+        "Hindsight-DualGate": 78.63425925925925,
+        "Hindsight-Oracle": 79.2824074074074
+      },
+      "0.05": {
+        "Static-NoAlign": 65.67129629629629,
+        "Static-OnlineAIRM": 72.73148148148148,
+        "Unsup-TTA": 72.90895061728395,
+        "Hindsight-Naive": 78.28703703703704,
+        "Hindsight-SoftBayes": 78.37962962962963,
+        "Hindsight-DualGate": 78.11728395061728,
+        "Hindsight-Oracle": 79.2824074074074
+      },
+      "0.1": {
+        "Static-NoAlign": 65.67129629629629,
+        "Static-OnlineAIRM": 72.73148148148148,
+        "Unsup-TTA": 72.90895061728395,
+        "Hindsight-Naive": 77.19135802469135,
+        "Hindsight-SoftBayes": 77.62345679012344,
+        "Hindsight-DualGate": 77.70061728395063,
+        "Hindsight-Oracle": 79.2824074074074
+      },
+      "0.15": {
+        "Static-NoAlign": 65.67129629629629,
+        "Static-OnlineAIRM": 72.73148148148148,
+        "Unsup-TTA": 72.90895061728395,
+        "Hindsight-Naive": 76.82870370370371,
+        "Hindsight-SoftBayes": 77.4074074074074,
+        "Hindsight-DualGate": 77.57716049382717,
+        "Hindsight-Oracle": 79.2824074074074
+      },
+      "0.2": {
+        "Static-NoAlign": 65.67129629629629,
+        "Static-OnlineAIRM": 72.73148148148148,
+        "Unsup-TTA": 72.90895061728395,
+        "Hindsight-Naive": 75.85648148148148,
+        "Hindsight-SoftBayes": 76.90586419753087,
+        "Hindsight-DualGate": 77.39197530864196,
+        "Hindsight-Oracle": 79.2824074074074
+      },
+      "0.25": {
+        "Static-NoAlign": 65.67129629629629,
+        "Static-OnlineAIRM": 72.73148148148148,
+        "Unsup-TTA": 72.90895061728395,
+        "Hindsight-Naive": 73.69598765432099,
+        "Hindsight-SoftBayes": 75.54783950617285,
+        "Hindsight-DualGate": 76.30401234567901,
+        "Hindsight-Oracle": 79.2824074074074
+      }
+    },
+    "2": {
+      "0.0": {
+        "Static-NoAlign": 56.979166666666664,
+        "Static-OnlineAIRM": 58.463541666666664,
+        "Unsup-TTA": 58.90625,
+        "Hindsight-Naive": 76.11979166666667,
+        "Hindsight-SoftBayes": 75.56423611111111,
+        "Hindsight-DualGate": 75.65104166666667,
+        "Hindsight-Oracle": 76.11979166666667
+      },
+      "0.05": {
+        "Static-NoAlign": 56.979166666666664,
+        "Static-OnlineAIRM": 58.463541666666664,
+        "Unsup-TTA": 58.90625,
+        "Hindsight-Naive": 74.9392361111111,
+        "Hindsight-SoftBayes": 74.7829861111111,
+        "Hindsight-DualGate": 75.00868055555556,
+        "Hindsight-Oracle": 76.11979166666667
+      },
+      "0.1": {
+        "Static-NoAlign": 56.979166666666664,
+        "Static-OnlineAIRM": 58.463541666666664,
+        "Unsup-TTA": 58.90625,
+        "Hindsight-Naive": 73.22048611111111,
+        "Hindsight-SoftBayes": 73.44618055555556,
+        "Hindsight-DualGate": 74.17534722222223,
+        "Hindsight-Oracle": 76.11979166666667
+      },
+      "0.15": {
+        "Static-NoAlign": 56.979166666666664,
+        "Static-OnlineAIRM": 58.463541666666664,
+        "Unsup-TTA": 58.90625,
+        "Hindsight-Naive": 72.12673611111111,
+        "Hindsight-SoftBayes": 72.75173611111111,
+        "Hindsight-DualGate": 73.61979166666667,
+        "Hindsight-Oracle": 76.11979166666667
+      },
+      "0.2": {
+        "Static-NoAlign": 56.979166666666664,
+        "Static-OnlineAIRM": 58.463541666666664,
+        "Unsup-TTA": 58.90625,
+        "Hindsight-Naive": 71.71875,
+        "Hindsight-SoftBayes": 72.4045138888889,
+        "Hindsight-DualGate": 73.15972222222223,
+        "Hindsight-Oracle": 76.11979166666667
+      },
+      "0.25": {
+        "Static-NoAlign": 56.979166666666664,
+        "Static-OnlineAIRM": 58.463541666666664,
+        "Unsup-TTA": 58.90625,
+        "Hindsight-Naive": 69.21875,
+        "Hindsight-SoftBayes": 70.3125,
+        "Hindsight-DualGate": 71.03298611111111,
+        "Hindsight-Oracle": 76.11979166666667
+      }
+    },
+    "3": {
+      "0.0": {
+        "Static-NoAlign": 23.95833333333333,
+        "Static-OnlineAIRM": 31.92901234567901,
+        "Unsup-TTA": 31.92901234567901,
+        "Hindsight-Naive": 57.199074074074076,
+        "Hindsight-SoftBayes": 55.370370370370374,
+        "Hindsight-DualGate": 55.37037037037036,
+        "Hindsight-Oracle": 57.199074074074076
+      },
+      "0.05": {
+        "Static-NoAlign": 23.95833333333333,
+        "Static-OnlineAIRM": 31.92901234567901,
+        "Unsup-TTA": 31.92901234567901,
+        "Hindsight-Naive": 55.11574074074074,
+        "Hindsight-SoftBayes": 53.6033950617284,
+        "Hindsight-DualGate": 53.81944444444444,
+        "Hindsight-Oracle": 57.199074074074076
+      },
+      "0.1": {
+        "Static-NoAlign": 23.95833333333333,
+        "Static-OnlineAIRM": 31.92901234567901,
+        "Unsup-TTA": 31.92901234567901,
+        "Hindsight-Naive": 53.86574074074074,
+        "Hindsight-SoftBayes": 52.34567901234567,
+        "Hindsight-DualGate": 52.4537037037037,
+        "Hindsight-Oracle": 57.199074074074076
+      },
+      "0.15": {
+        "Static-NoAlign": 23.95833333333333,
+        "Static-OnlineAIRM": 31.92901234567901,
+        "Unsup-TTA": 31.92901234567901,
+        "Hindsight-Naive": 52.56944444444444,
+        "Hindsight-SoftBayes": 51.27314814814814,
+        "Hindsight-DualGate": 51.682098765432094,
+        "Hindsight-Oracle": 57.199074074074076
+      },
+      "0.2": {
+        "Static-NoAlign": 23.95833333333333,
+        "Static-OnlineAIRM": 31.92901234567901,
+        "Unsup-TTA": 31.92901234567901,
+        "Hindsight-Naive": 51.11111111111112,
+        "Hindsight-SoftBayes": 49.598765432098766,
+        "Hindsight-DualGate": 49.760802469135804,
+        "Hindsight-Oracle": 57.199074074074076
+      },
+      "0.25": {
+        "Static-NoAlign": 23.95833333333333,
+        "Static-OnlineAIRM": 31.92901234567901,
+        "Unsup-TTA": 31.92901234567901,
+        "Hindsight-Naive": 49.05864197530864,
+        "Hindsight-SoftBayes": 48.05555555555556,
+        "Hindsight-DualGate": 48.726851851851855,
+        "Hindsight-Oracle": 57.199074074074076
+      }
+    },
+    "4": {
+      "0.0": {
+        "Static-NoAlign": 24.212962962962962,
+        "Static-OnlineAIRM": 41.126543209876544,
+        "Unsup-TTA": 41.226851851851855,
+        "Hindsight-Naive": 56.74382716049383,
+        "Hindsight-SoftBayes": 56.026234567901234,
+        "Hindsight-DualGate": 55.08487654320988,
+        "Hindsight-Oracle": 56.74382716049383
+      },
+      "0.05": {
+        "Static-NoAlign": 24.212962962962962,
+        "Static-OnlineAIRM": 41.126543209876544,
+        "Unsup-TTA": 41.226851851851855,
+        "Hindsight-Naive": 56.319444444444436,
+        "Hindsight-SoftBayes": 55.81018518518518,
+        "Hindsight-DualGate": 54.699074074074076,
+        "Hindsight-Oracle": 56.74382716049383
+      },
+      "0.1": {
+        "Static-NoAlign": 24.212962962962962,
+        "Static-OnlineAIRM": 41.126543209876544,
+        "Unsup-TTA": 41.226851851851855,
+        "Hindsight-Naive": 53.97376543209876,
+        "Hindsight-SoftBayes": 53.91203703703704,
+        "Hindsight-DualGate": 53.364197530864196,
+        "Hindsight-Oracle": 56.74382716049383
+      },
+      "0.15": {
+        "Static-NoAlign": 24.212962962962962,
+        "Static-OnlineAIRM": 41.126543209876544,
+        "Unsup-TTA": 41.226851851851855,
+        "Hindsight-Naive": 53.533950617283956,
+        "Hindsight-SoftBayes": 53.148148148148145,
+        "Hindsight-DualGate": 52.77777777777777,
+        "Hindsight-Oracle": 56.74382716049383
+      },
+      "0.2": {
+        "Static-NoAlign": 24.212962962962962,
+        "Static-OnlineAIRM": 41.126543209876544,
+        "Unsup-TTA": 41.226851851851855,
+        "Hindsight-Naive": 52.41512345679012,
+        "Hindsight-SoftBayes": 52.476851851851855,
+        "Hindsight-DualGate": 52.407407407407405,
+        "Hindsight-Oracle": 56.74382716049383
+      },
+      "0.25": {
+        "Static-NoAlign": 24.212962962962962,
+        "Static-OnlineAIRM": 41.126543209876544,
+        "Unsup-TTA": 41.226851851851855,
+        "Hindsight-Naive": 51.118827160493815,
+        "Hindsight-SoftBayes": 51.2962962962963,
+        "Hindsight-DualGate": 51.7361111111111,
+        "Hindsight-Oracle": 56.74382716049383
+      }
+    },
+    "5": {
+      "0.0": {
+        "Static-NoAlign": 31.48148148148148,
+        "Static-OnlineAIRM": 36.79012345679012,
+        "Unsup-TTA": 37.45370370370371,
+        "Hindsight-Naive": 74.26697530864197,
+        "Hindsight-SoftBayes": 71.36574074074075,
+        "Hindsight-DualGate": 65.43981481481482,
+        "Hindsight-Oracle": 74.26697530864197
+      },
+      "0.05": {
+        "Static-NoAlign": 31.48148148148148,
+        "Static-OnlineAIRM": 36.79012345679012,
+        "Unsup-TTA": 37.45370370370371,
+        "Hindsight-Naive": 71.95216049382718,
+        "Hindsight-SoftBayes": 69.38271604938271,
+        "Hindsight-DualGate": 63.873456790123456,
+        "Hindsight-Oracle": 74.26697530864197
+      },
+      "0.1": {
+        "Static-NoAlign": 31.48148148148148,
+        "Static-OnlineAIRM": 36.79012345679012,
+        "Unsup-TTA": 37.45370370370371,
+        "Hindsight-Naive": 69.95370370370371,
+        "Hindsight-SoftBayes": 67.95524691358025,
+        "Hindsight-DualGate": 61.967592592592595,
+        "Hindsight-Oracle": 74.26697530864197
+      },
+      "0.15": {
+        "Static-NoAlign": 31.48148148148148,
+        "Static-OnlineAIRM": 36.79012345679012,
+        "Unsup-TTA": 37.45370370370371,
+        "Hindsight-Naive": 66.27314814814815,
+        "Hindsight-SoftBayes": 65.17746913580247,
+        "Hindsight-DualGate": 60.42438271604939,
+        "Hindsight-Oracle": 74.26697530864197
+      },
+      "0.2": {
+        "Static-NoAlign": 31.48148148148148,
+        "Static-OnlineAIRM": 36.79012345679012,
+        "Unsup-TTA": 37.45370370370371,
+        "Hindsight-Naive": 64.375,
+        "Hindsight-SoftBayes": 62.939814814814824,
+        "Hindsight-DualGate": 58.4645061728395,
+        "Hindsight-Oracle": 74.26697530864197
+      },
+      "0.25": {
+        "Static-NoAlign": 31.48148148148148,
+        "Static-OnlineAIRM": 36.79012345679012,
+        "Unsup-TTA": 37.45370370370371,
+        "Hindsight-Naive": 60.987654320987666,
+        "Hindsight-SoftBayes": 60.300925925925924,
+        "Hindsight-DualGate": 56.998456790123456,
+        "Hindsight-Oracle": 74.26697530864197
+      }
+    },
+    "6": {
+      "0.0": {
+        "Static-NoAlign": 37.199074074074076,
+        "Static-OnlineAIRM": 49.5679012345679,
+        "Unsup-TTA": 49.714506172839506,
+        "Hindsight-Naive": 72.26851851851853,
+        "Hindsight-SoftBayes": 71.31944444444444,
+        "Hindsight-DualGate": 71.11111111111111,
+        "Hindsight-Oracle": 72.26851851851853
+      },
+      "0.05": {
+        "Static-NoAlign": 37.199074074074076,
+        "Static-OnlineAIRM": 49.5679012345679,
+        "Unsup-TTA": 49.714506172839506,
+        "Hindsight-Naive": 71.27314814814814,
+        "Hindsight-SoftBayes": 70.43981481481481,
+        "Hindsight-DualGate": 70.47067901234567,
+        "Hindsight-Oracle": 72.26851851851853
+      },
+      "0.1": {
+        "Static-NoAlign": 37.199074074074076,
+        "Static-OnlineAIRM": 49.5679012345679,
+        "Unsup-TTA": 49.714506172839506,
+        "Hindsight-Naive": 69.30555555555556,
+        "Hindsight-SoftBayes": 68.89660493827161,
+        "Hindsight-DualGate": 69.35185185185186,
+        "Hindsight-Oracle": 72.26851851851853
+      },
+      "0.15": {
+        "Static-NoAlign": 37.199074074074076,
+        "Static-OnlineAIRM": 49.5679012345679,
+        "Unsup-TTA": 49.714506172839506,
+        "Hindsight-Naive": 67.60030864197532,
+        "Hindsight-SoftBayes": 67.34567901234567,
+        "Hindsight-DualGate": 68.35648148148148,
+        "Hindsight-Oracle": 72.26851851851853
+      },
+      "0.2": {
+        "Static-NoAlign": 37.199074074074076,
+        "Static-OnlineAIRM": 49.5679012345679,
+        "Unsup-TTA": 49.714506172839506,
+        "Hindsight-Naive": 63.7962962962963,
+        "Hindsight-SoftBayes": 64.22067901234568,
+        "Hindsight-DualGate": 65.9645061728395,
+        "Hindsight-Oracle": 72.26851851851853
+      },
+      "0.25": {
+        "Static-NoAlign": 37.199074074074076,
+        "Static-OnlineAIRM": 49.5679012345679,
+        "Unsup-TTA": 49.714506172839506,
+        "Hindsight-Naive": 62.51543209876544,
+        "Hindsight-SoftBayes": 62.84722222222222,
+        "Hindsight-DualGate": 65.98765432098766,
+        "Hindsight-Oracle": 72.26851851851853
+      }
+    },
+    "7": {
+      "0.0": {
+        "Static-NoAlign": 30.231481481481477,
+        "Static-OnlineAIRM": 34.82253086419753,
+        "Unsup-TTA": 35.038580246913575,
+        "Hindsight-Naive": 53.927469135802475,
+        "Hindsight-SoftBayes": 52.68518518518518,
+        "Hindsight-DualGate": 51.273148148148145,
+        "Hindsight-Oracle": 53.927469135802475
+      },
+      "0.05": {
+        "Static-NoAlign": 30.231481481481477,
+        "Static-OnlineAIRM": 34.82253086419753,
+        "Unsup-TTA": 35.038580246913575,
+        "Hindsight-Naive": 52.8395061728395,
+        "Hindsight-SoftBayes": 51.59722222222222,
+        "Hindsight-DualGate": 50.154320987654316,
+        "Hindsight-Oracle": 53.927469135802475
+      },
+      "0.1": {
+        "Static-NoAlign": 30.231481481481477,
+        "Static-OnlineAIRM": 34.82253086419753,
+        "Unsup-TTA": 35.038580246913575,
+        "Hindsight-Naive": 51.489197530864196,
+        "Hindsight-SoftBayes": 50.47839506172839,
+        "Hindsight-DualGate": 49.591049382716044,
+        "Hindsight-Oracle": 53.927469135802475
+      },
+      "0.15": {
+        "Static-NoAlign": 30.231481481481477,
+        "Static-OnlineAIRM": 34.82253086419753,
+        "Unsup-TTA": 35.038580246913575,
+        "Hindsight-Naive": 50.55555555555555,
+        "Hindsight-SoftBayes": 49.34413580246914,
+        "Hindsight-DualGate": 48.39506172839506,
+        "Hindsight-Oracle": 53.927469135802475
+      },
+      "0.2": {
+        "Static-NoAlign": 30.231481481481477,
+        "Static-OnlineAIRM": 34.82253086419753,
+        "Unsup-TTA": 35.038580246913575,
+        "Hindsight-Naive": 49.17438271604939,
+        "Hindsight-SoftBayes": 48.4567901234568,
+        "Hindsight-DualGate": 48.20216049382716,
+        "Hindsight-Oracle": 53.927469135802475
+      },
+      "0.25": {
+        "Static-NoAlign": 30.231481481481477,
+        "Static-OnlineAIRM": 34.82253086419753,
+        "Unsup-TTA": 35.038580246913575,
+        "Hindsight-Naive": 47.91666666666668,
+        "Hindsight-SoftBayes": 47.083333333333336,
+        "Hindsight-DualGate": 46.489197530864196,
+        "Hindsight-Oracle": 53.927469135802475
+      }
+    },
+    "8": {
+      "0.0": {
+        "Static-NoAlign": 29.4212962962963,
+        "Static-OnlineAIRM": 34.297839506172835,
+        "Unsup-TTA": 34.367283950617285,
+        "Hindsight-Naive": 54.4675925925926,
+        "Hindsight-SoftBayes": 53.15586419753086,
+        "Hindsight-DualGate": 52.885802469135804,
+        "Hindsight-Oracle": 54.4675925925926
+      },
+      "0.05": {
+        "Static-NoAlign": 29.4212962962963,
+        "Static-OnlineAIRM": 34.297839506172835,
+        "Unsup-TTA": 34.367283950617285,
+        "Hindsight-Naive": 53.0787037037037,
+        "Hindsight-SoftBayes": 52.19907407407408,
+        "Hindsight-DualGate": 51.95216049382716,
+        "Hindsight-Oracle": 54.4675925925926
+      },
+      "0.1": {
+        "Static-NoAlign": 29.4212962962963,
+        "Static-OnlineAIRM": 34.297839506172835,
+        "Unsup-TTA": 34.367283950617285,
+        "Hindsight-Naive": 51.1033950617284,
+        "Hindsight-SoftBayes": 50.49382716049383,
+        "Hindsight-DualGate": 50.31635802469136,
+        "Hindsight-Oracle": 54.4675925925926
+      },
+      "0.15": {
+        "Static-NoAlign": 29.4212962962963,
+        "Static-OnlineAIRM": 34.297839506172835,
+        "Unsup-TTA": 34.367283950617285,
+        "Hindsight-Naive": 49.39814814814816,
+        "Hindsight-SoftBayes": 48.788580246913575,
+        "Hindsight-DualGate": 49.2746913580247,
+        "Hindsight-Oracle": 54.4675925925926
+      },
+      "0.2": {
+        "Static-NoAlign": 29.4212962962963,
+        "Static-OnlineAIRM": 34.297839506172835,
+        "Unsup-TTA": 34.367283950617285,
+        "Hindsight-Naive": 48.15586419753086,
+        "Hindsight-SoftBayes": 47.59259259259258,
+        "Hindsight-DualGate": 48.533950617283956,
+        "Hindsight-Oracle": 54.4675925925926
+      },
+      "0.25": {
+        "Static-NoAlign": 29.4212962962963,
+        "Static-OnlineAIRM": 34.297839506172835,
+        "Unsup-TTA": 34.367283950617285,
+        "Hindsight-Naive": 46.21913580246914,
+        "Hindsight-SoftBayes": 45.97222222222222,
+        "Hindsight-DualGate": 46.62037037037036,
+        "Hindsight-Oracle": 54.4675925925926
+      }
+    },
+    "9": {
+      "0.0": {
+        "Static-NoAlign": 35.27777777777777,
+        "Static-OnlineAIRM": 39.266975308641975,
+        "Unsup-TTA": 39.62191358024692,
+        "Hindsight-Naive": 55.54012345679013,
+        "Hindsight-SoftBayes": 54.72222222222222,
+        "Hindsight-DualGate": 53.024691358024704,
+        "Hindsight-Oracle": 55.54012345679013
+      },
+      "0.05": {
+        "Static-NoAlign": 35.27777777777777,
+        "Static-OnlineAIRM": 39.266975308641975,
+        "Unsup-TTA": 39.62191358024692,
+        "Hindsight-Naive": 54.34413580246913,
+        "Hindsight-SoftBayes": 53.68827160493828,
+        "Hindsight-DualGate": 52.56944444444445,
+        "Hindsight-Oracle": 55.54012345679013
+      },
+      "0.1": {
+        "Static-NoAlign": 35.27777777777777,
+        "Static-OnlineAIRM": 39.266975308641975,
+        "Unsup-TTA": 39.62191358024692,
+        "Hindsight-Naive": 52.90123456790122,
+        "Hindsight-SoftBayes": 52.538580246913575,
+        "Hindsight-DualGate": 51.489197530864196,
+        "Hindsight-Oracle": 55.54012345679013
+      },
+      "0.15": {
+        "Static-NoAlign": 35.27777777777777,
+        "Static-OnlineAIRM": 39.266975308641975,
+        "Unsup-TTA": 39.62191358024692,
+        "Hindsight-Naive": 53.125,
+        "Hindsight-SoftBayes": 52.53086419753087,
+        "Hindsight-DualGate": 51.18827160493828,
+        "Hindsight-Oracle": 55.54012345679013
+      },
+      "0.2": {
+        "Static-NoAlign": 35.27777777777777,
+        "Static-OnlineAIRM": 39.266975308641975,
+        "Unsup-TTA": 39.62191358024692,
+        "Hindsight-Naive": 51.21913580246915,
+        "Hindsight-SoftBayes": 50.82561728395062,
+        "Hindsight-DualGate": 50.416666666666664,
+        "Hindsight-Oracle": 55.54012345679013
+      },
+      "0.25": {
+        "Static-NoAlign": 35.27777777777777,
+        "Static-OnlineAIRM": 39.266975308641975,
+        "Unsup-TTA": 39.62191358024692,
+        "Hindsight-Naive": 49.24382716049382,
+        "Hindsight-SoftBayes": 49.10493827160494,
+        "Hindsight-DualGate": 48.75771604938272,
+        "Hindsight-Oracle": 55.54012345679013
+      }
+    },
+    "10": {
+      "0.0": {
+        "Static-NoAlign": 24.16666666666667,
+        "Static-OnlineAIRM": 31.52777777777778,
+        "Unsup-TTA": 31.89043209876543,
+        "Hindsight-Naive": 62.476851851851855,
+        "Hindsight-SoftBayes": 60.61728395061729,
+        "Hindsight-DualGate": 58.98148148148149,
+        "Hindsight-Oracle": 62.476851851851855
+      },
+      "0.05": {
+        "Static-NoAlign": 24.16666666666667,
+        "Static-OnlineAIRM": 31.52777777777778,
+        "Unsup-TTA": 31.89043209876543,
+        "Hindsight-Naive": 61.327160493827165,
+        "Hindsight-SoftBayes": 59.56018518518518,
+        "Hindsight-DualGate": 58.6574074074074,
+        "Hindsight-Oracle": 62.476851851851855
+      },
+      "0.1": {
+        "Static-NoAlign": 24.16666666666667,
+        "Static-OnlineAIRM": 31.52777777777778,
+        "Unsup-TTA": 31.89043209876543,
+        "Hindsight-Naive": 58.61111111111112,
+        "Hindsight-SoftBayes": 57.38425925925926,
+        "Hindsight-DualGate": 56.10339506172839,
+        "Hindsight-Oracle": 62.476851851851855
+      },
+      "0.15": {
+        "Static-NoAlign": 24.16666666666667,
+        "Static-OnlineAIRM": 31.52777777777778,
+        "Unsup-TTA": 31.89043209876543,
+        "Hindsight-Naive": 56.72839506172839,
+        "Hindsight-SoftBayes": 55.663580246913575,
+        "Hindsight-DualGate": 55.540123456790134,
+        "Hindsight-Oracle": 62.476851851851855
+      },
+      "0.2": {
+        "Static-NoAlign": 24.16666666666667,
+        "Static-OnlineAIRM": 31.52777777777778,
+        "Unsup-TTA": 31.89043209876543,
+        "Hindsight-Naive": 55.01543209876544,
+        "Hindsight-SoftBayes": 54.09722222222222,
+        "Hindsight-DualGate": 54.027777777777786,
+        "Hindsight-Oracle": 62.476851851851855
+      },
+      "0.25": {
+        "Static-NoAlign": 24.16666666666667,
+        "Static-OnlineAIRM": 31.52777777777778,
+        "Unsup-TTA": 31.89043209876543,
+        "Hindsight-Naive": 52.901234567901234,
+        "Hindsight-SoftBayes": 52.03703703703703,
+        "Hindsight-DualGate": 51.51234567901234,
+        "Hindsight-Oracle": 62.476851851851855
+      }
+    }
+  }
+}

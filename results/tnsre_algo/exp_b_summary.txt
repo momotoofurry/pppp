@@ -1,0 +1,112 @@
+
+=== EXP B [GRABMYO] True 0-Shot Online AIRM + Imperfect Hindsight Anti-Poisoning (N=43, 93.9s) ===
+
+-- Label noise =  0% --
+  Static-NoAlign      : 87.12% | vs Naive -8.42 (CI -10.71,-6.13,  2/43, p=0.0000) | vs Soft -8.35 ( 2/43, p=0.0000)
+  Static-OnlineAIRM   : 90.30% | vs Naive -5.24 (CI -6.48,-3.99,  1/43, p=0.0000) | vs Soft -5.17 ( 1/43, p=0.0000)
+  Unsup-TTA           : 92.63% | vs Naive -2.90 (CI -4.22,-1.58,  1/43, p=0.0000) | vs Soft -2.84 ( 1/43, p=0.0000)
+  Hindsight-Naive     : 95.54% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft +0.06 (25/43, p=0.0074)
+  Hindsight-SoftBayes : 95.47% | vs Naive -0.06 (CI -0.12,-0.01, 11/43, p=0.0074) | vs Soft +0.00 ( 0/43, p=1.0000)
+  Hindsight-DualGate  : 95.26% | vs Naive -0.27 (CI -0.52,-0.02, 10/43, p=0.0029) | vs Soft -0.21 (10/43, p=0.0028)
+  Hindsight-Oracle    : 95.54% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft +0.06 (25/43, p=0.0074)
+
+-- Label noise =  5% --
+  Static-NoAlign      : 87.12% | vs Naive -7.48 (CI -9.80,-5.16,  5/43, p=0.0000) | vs Soft -8.12 ( 1/43, p=0.0000)
+  Static-OnlineAIRM   : 90.30% | vs Naive -4.30 (CI -5.53,-3.08,  4/43, p=0.0000) | vs Soft -4.94 ( 1/43, p=0.0000)
+  Unsup-TTA           : 92.63% | vs Naive -1.97 (CI -3.31,-0.63, 10/43, p=0.0001) | vs Soft -2.61 ( 2/43, p=0.0000)
+  Hindsight-Naive     : 94.60% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft -0.64 ( 3/43, p=0.0000)
+  Hindsight-SoftBayes : 95.24% | vs Naive +0.64 (CI +0.41,+0.86, 40/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+  Hindsight-DualGate  : 95.14% | vs Naive +0.54 (CI +0.17,+0.91, 36/43, p=0.0001) | vs Soft -0.10 (19/43, p=0.7167)
+  Hindsight-Oracle    : 95.54% | vs Naive +0.94 (CI +0.66,+1.21, 41/43, p=0.0000) | vs Soft +0.30 (35/43, p=0.0000)
+
+-- Label noise = 10% --
+  Static-NoAlign      : 87.12% | vs Naive -6.07 (CI -8.07,-4.07,  5/43, p=0.0000) | vs Soft -7.70 ( 2/43, p=0.0000)
+  Static-OnlineAIRM   : 90.30% | vs Naive -2.89 (CI -3.90,-1.88,  5/43, p=0.0000) | vs Soft -4.52 ( 2/43, p=0.0000)
+  Unsup-TTA           : 92.63% | vs Naive -0.55 (CI -1.61,+0.50, 23/43, p=0.9374) | vs Soft -2.19 ( 6/43, p=0.0000)
+  Hindsight-Naive     : 93.19% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft -1.63 ( 1/43, p=0.0000)
+  Hindsight-SoftBayes : 94.82% | vs Naive +1.63 (CI +1.29,+1.97, 42/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+  Hindsight-DualGate  : 94.85% | vs Naive +1.66 (CI +1.25,+2.07, 40/43, p=0.0000) | vs Soft +0.03 (26/43, p=0.0708)
+  Hindsight-Oracle    : 95.54% | vs Naive +2.35 (CI +1.79,+2.90, 42/43, p=0.0000) | vs Soft +0.72 (37/43, p=0.0000)
+
+-- Label noise = 15% --
+  Static-NoAlign      : 87.12% | vs Naive -4.97 (CI -7.11,-2.83,  7/43, p=0.0000) | vs Soft -7.38 ( 2/43, p=0.0000)
+  Static-OnlineAIRM   : 90.30% | vs Naive -1.79 (CI -2.85,-0.72,  9/43, p=0.0001) | vs Soft -4.20 ( 1/43, p=0.0000)
+  Unsup-TTA           : 92.63% | vs Naive +0.55 (CI -0.66,+1.75, 28/43, p=0.0033) | vs Soft -1.87 ( 9/43, p=0.0000)
+  Hindsight-Naive     : 92.09% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft -2.41 ( 1/43, p=0.0000)
+  Hindsight-SoftBayes : 94.50% | vs Naive +2.41 (CI +1.98,+2.84, 42/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+  Hindsight-DualGate  : 94.72% | vs Naive +2.63 (CI +1.95,+3.31, 42/43, p=0.0000) | vs Soft +0.22 (28/43, p=0.0062)
+  Hindsight-Oracle    : 95.54% | vs Naive +3.45 (CI +2.88,+4.02, 43/43, p=0.0000) | vs Soft +1.04 (38/43, p=0.0000)
+
+-- Label noise = 20% --
+  Static-NoAlign      : 87.12% | vs Naive -3.20 (CI -5.41,-0.98, 14/43, p=0.0096) | vs Soft -6.85 ( 3/43, p=0.0000)
+  Static-OnlineAIRM   : 90.30% | vs Naive -0.02 (CI -1.25,+1.22, 28/43, p=0.2935) | vs Soft -3.67 ( 1/43, p=0.0000)
+  Unsup-TTA           : 92.63% | vs Naive +2.32 (CI +1.00,+3.63, 36/43, p=0.0000) | vs Soft -1.34 (13/43, p=0.0015)
+  Hindsight-Naive     : 90.31% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft -3.65 ( 1/43, p=0.0000)
+  Hindsight-SoftBayes : 93.97% | vs Naive +3.65 (CI +3.09,+4.22, 42/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+  Hindsight-DualGate  : 94.56% | vs Naive +4.25 (CI +3.55,+4.95, 42/43, p=0.0000) | vs Soft +0.60 (33/43, p=0.0002)
+  Hindsight-Oracle    : 95.54% | vs Naive +5.22 (CI +4.50,+5.94, 43/43, p=0.0000) | vs Soft +1.57 (38/43, p=0.0000)
+
+-- Label noise = 25% --
+  Static-NoAlign      : 87.12% | vs Naive -1.47 (CI -3.69,+0.74, 23/43, p=0.3980) | vs Soft -6.23 ( 5/43, p=0.0000)
+  Static-OnlineAIRM   : 90.30% | vs Naive +1.71 (CI +0.55,+2.87, 33/43, p=0.0002) | vs Soft -3.05 ( 4/43, p=0.0000)
+  Unsup-TTA           : 92.63% | vs Naive +4.04 (CI +2.68,+5.41, 42/43, p=0.0000) | vs Soft -0.71 (23/43, p=0.3748)
+  Hindsight-Naive     : 88.59% | vs Naive +0.00 (CI +0.00,+0.00,  0/43, p=1.0000) | vs Soft -4.76 ( 0/43, p=0.0000)
+  Hindsight-SoftBayes : 93.34% | vs Naive +4.76 (CI +4.11,+5.40, 43/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+  Hindsight-DualGate  : 94.31% | vs Naive +5.72 (CI +4.82,+6.63, 42/43, p=0.0000) | vs Soft +0.97 (34/43, p=0.0000)
+  Hindsight-Oracle    : 95.54% | vs Naive +6.95 (CI +5.96,+7.93, 43/43, p=0.0000) | vs Soft +2.19 (42/43, p=0.0000)
+
+=== EXP B [DB6] True 0-Shot Online AIRM + Imperfect Hindsight Anti-Poisoning (N=10, 86.0s) ===
+
+-- Label noise =  0% --
+  Static-NoAlign      : 35.86% | vs Naive -28.37 (CI -35.09,-21.65,  0/10, p=0.0020) | vs Soft -27.13 ( 0/10, p=0.0020)
+  Static-OnlineAIRM   : 43.05% | vs Naive -21.18 (CI -27.33,-15.02,  0/10, p=0.0020) | vs Soft -19.94 ( 0/10, p=0.0020)
+  Unsup-TTA           : 43.31% | vs Naive -20.92 (CI -27.01,-14.83,  0/10, p=0.0020) | vs Soft -19.69 ( 0/10, p=0.0020)
+  Hindsight-Naive     : 64.23% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +1.24 (10/10, p=0.0020)
+  Hindsight-SoftBayes : 62.99% | vs Naive -1.24 (CI -1.80,-0.68,  0/10, p=0.0020) | vs Soft +0.00 ( 0/10, p=1.0000)
+  Hindsight-DualGate  : 61.75% | vs Naive -2.48 (CI -4.21,-0.76,  0/10, p=0.0020) | vs Soft -1.25 ( 1/10, p=0.0059)
+  Hindsight-Oracle    : 64.23% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +1.24 (10/10, p=0.0020)
+
+-- Label noise =  5% --
+  Static-NoAlign      : 35.86% | vs Naive -27.09 (CI -33.66,-20.51,  0/10, p=0.0020) | vs Soft -26.08 ( 0/10, p=0.0020)
+  Static-OnlineAIRM   : 43.05% | vs Naive -19.90 (CI -25.80,-13.99,  0/10, p=0.0020) | vs Soft -18.89 ( 0/10, p=0.0020)
+  Unsup-TTA           : 43.31% | vs Naive -19.64 (CI -25.48,-13.81,  0/10, p=0.0020) | vs Soft -18.64 ( 0/10, p=0.0020)
+  Hindsight-Naive     : 62.95% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +1.00 ( 9/10, p=0.0039)
+  Hindsight-SoftBayes : 61.94% | vs Naive -1.00 (CI -1.57,-0.43,  1/10, p=0.0039) | vs Soft +0.00 ( 0/10, p=1.0000)
+  Hindsight-DualGate  : 60.93% | vs Naive -2.02 (CI -3.67,-0.36,  1/10, p=0.0039) | vs Soft -1.01 ( 3/10, p=0.0273)
+  Hindsight-Oracle    : 64.23% | vs Naive +1.28 (CI +0.89,+1.67, 10/10, p=0.0020) | vs Soft +2.28 (10/10, p=0.0020)
+
+-- Label noise = 10% --
+  Static-NoAlign      : 35.86% | vs Naive -25.30 (CI -31.63,-18.97,  0/10, p=0.0020) | vs Soft -24.65 ( 0/10, p=0.0020)
+  Static-OnlineAIRM   : 43.05% | vs Naive -18.11 (CI -23.82,-12.40,  0/10, p=0.0020) | vs Soft -17.46 ( 0/10, p=0.0020)
+  Unsup-TTA           : 43.31% | vs Naive -17.86 (CI -23.50,-12.21,  0/10, p=0.0020) | vs Soft -17.20 ( 0/10, p=0.0020)
+  Hindsight-Naive     : 61.16% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +0.65 ( 8/10, p=0.0371)
+  Hindsight-SoftBayes : 60.51% | vs Naive -0.65 (CI -1.21,-0.10,  2/10, p=0.0371) | vs Soft +0.00 ( 0/10, p=1.0000)
+  Hindsight-DualGate  : 59.65% | vs Naive -1.51 (CI -3.31,+0.29,  3/10, p=0.0488) | vs Soft -0.86 ( 4/10, p=0.1602)
+  Hindsight-Oracle    : 64.23% | vs Naive +3.07 (CI +2.59,+3.55, 10/10, p=0.0020) | vs Soft +3.72 (10/10, p=0.0020)
+
+-- Label noise = 15% --
+  Static-NoAlign      : 35.86% | vs Naive -24.01 (CI -29.81,-18.22,  0/10, p=0.0020) | vs Soft -23.48 ( 0/10, p=0.0020)
+  Static-OnlineAIRM   : 43.05% | vs Naive -16.82 (CI -21.88,-11.76,  0/10, p=0.0020) | vs Soft -16.29 ( 0/10, p=0.0020)
+  Unsup-TTA           : 43.31% | vs Naive -16.57 (CI -21.56,-11.57,  0/10, p=0.0020) | vs Soft -16.04 ( 0/10, p=0.0020)
+  Hindsight-Naive     : 59.87% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +0.53 ( 8/10, p=0.0645)
+  Hindsight-SoftBayes : 59.34% | vs Naive -0.53 (CI -1.03,-0.03,  2/10, p=0.0645) | vs Soft +0.00 ( 0/10, p=1.0000)
+  Hindsight-DualGate  : 58.88% | vs Naive -0.99 (CI -2.48,+0.50,  3/10, p=0.1309) | vs Soft -0.46 ( 5/10, p=0.8457)
+  Hindsight-Oracle    : 64.23% | vs Naive +4.36 (CI +3.15,+5.56, 10/10, p=0.0020) | vs Soft +4.89 (10/10, p=0.0020)
+
+-- Label noise = 20% --
+  Static-NoAlign      : 35.86% | vs Naive -22.42 (CI -27.92,-16.93,  0/10, p=0.0020) | vs Soft -22.09 ( 0/10, p=0.0020)
+  Static-OnlineAIRM   : 43.05% | vs Naive -15.23 (CI -20.10,-10.36,  0/10, p=0.0020) | vs Soft -14.90 ( 0/10, p=0.0020)
+  Unsup-TTA           : 43.31% | vs Naive -14.98 (CI -19.78,-10.18,  0/10, p=0.0020) | vs Soft -14.65 ( 0/10, p=0.0020)
+  Hindsight-Naive     : 58.28% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +0.33 ( 6/10, p=0.3223)
+  Hindsight-SoftBayes : 57.95% | vs Naive -0.33 (CI -0.96,+0.29,  4/10, p=0.3223) | vs Soft +0.00 ( 0/10, p=1.0000)
+  Hindsight-DualGate  : 57.83% | vs Naive -0.45 (CI -2.08,+1.18,  4/10, p=0.9219) | vs Soft -0.12 ( 5/10, p=0.6250)
+  Hindsight-Oracle    : 64.23% | vs Naive +5.95 (CI +4.44,+7.45, 10/10, p=0.0020) | vs Soft +6.28 (10/10, p=0.0020)
+
+-- Label noise = 25% --
+  Static-NoAlign      : 35.86% | vs Naive -20.43 (CI -25.88,-14.98,  0/10, p=0.0020) | vs Soft -20.40 ( 0/10, p=0.0020)
+  Static-OnlineAIRM   : 43.05% | vs Naive -13.24 (CI -17.89,-8.58,  0/10, p=0.0020) | vs Soft -13.20 ( 0/10, p=0.0020)
+  Unsup-TTA           : 43.31% | vs Naive -12.98 (CI -17.57,-8.39,  0/10, p=0.0020) | vs Soft -12.95 ( 0/10, p=0.0020)
+  Hindsight-Naive     : 56.29% | vs Naive +0.00 (CI +0.00,+0.00,  0/10, p=1.0000) | vs Soft +0.03 ( 6/10, p=0.8457)
+  Hindsight-SoftBayes : 56.26% | vs Naive -0.03 (CI -0.70,+0.63,  4/10, p=0.8457) | vs Soft +0.00 ( 0/10, p=1.0000)
+  Hindsight-DualGate  : 56.42% | vs Naive +0.13 (CI -1.43,+1.69,  5/10, p=0.8457) | vs Soft +0.16 ( 6/10, p=0.3750)
+  Hindsight-Oracle    : 64.23% | vs Naive +7.94 (CI +6.21,+9.68, 10/10, p=0.0020) | vs Soft +7.97 (10/10, p=0.0020)

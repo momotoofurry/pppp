@@ -1,0 +1,100 @@
+
+=== EXP C [GRABMYO] Champion Combo (AIRM-W+MB3-Iso+RDA) & AdaptGate (N=43, 133.5s) ===
+  [1-cue]
+    R20:Log40+TS10  : 88.73% | vs R20 +0.00 (CI +0.00,+0.00,  0/43, p=1.0000)
+    AIRM-W+MB3-Iso  : 90.59% | vs R20 +1.86 (CI +1.17,+2.55, 36/43, p=0.0000)
+    AIRM-W+MB3-RDA  : 90.76% | vs R20 +2.03 (CI +1.29,+2.77, 36/43, p=0.0000)
+  [Cross-day acc]
+    R20:Log40+TS10  : 91.41% | vs R20 +0.00 (CI +0.00,+0.00,  0/43, p=1.0000)
+    AIRM-W+MB3-Iso  : 93.31% | vs R20 +1.90 (CI +1.16,+2.64, 34/43, p=0.0000)
+    AIRM-W+MB3-RDA  : 93.31% | vs R20 +1.90 (CI +1.18,+2.63, 36/43, p=0.0000)
+  [Zero-shot]
+    R20:Log40+TS10  : 81.55% | vs R20 +0.00 (CI +0.00,+0.00,  0/43, p=1.0000)
+    AIRM-W+MB3-Iso  : 83.98% | vs R20 +2.43 (CI +1.16,+3.69, 33/43, p=0.0003)
+    AIRM-W+MB3-RDA  : 84.25% | vs R20 +2.70 (CI +1.39,+4.01, 33/43, p=0.0001)
+  -- Noise  0% --
+    Hindsight-Naive     : 95.54% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft +0.06 (25/43, p=0.0074)
+    Hindsight-SoftBayes : 95.47% | vs Naive -0.06 (11/43, p=0.0074) | vs Soft +0.00 ( 0/43, p=1.0000)
+    Hindsight-DualGate  : 95.26% | vs Naive -0.27 (10/43, p=0.0029) | vs Soft -0.21 (10/43, p=0.0028)
+    Hindsight-AdaptGate : 95.44% | vs Naive -0.10 (14/43, p=0.0205) | vs Soft -0.03 (18/43, p=0.2944)
+    Hindsight-Oracle    : 95.54% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft +0.06 (25/43, p=0.0074)
+  -- Noise  5% --
+    Hindsight-Naive     : 94.60% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft -0.64 ( 3/43, p=0.0000)
+    Hindsight-SoftBayes : 95.24% | vs Naive +0.64 (40/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+    Hindsight-DualGate  : 95.14% | vs Naive +0.54 (36/43, p=0.0001) | vs Soft -0.10 (19/43, p=0.7167)
+    Hindsight-AdaptGate : 95.28% | vs Naive +0.68 (37/43, p=0.0000) | vs Soft +0.04 (21/43, p=0.5587)
+    Hindsight-Oracle    : 95.54% | vs Naive +0.94 (41/43, p=0.0000) | vs Soft +0.30 (35/43, p=0.0000)
+  -- Noise 10% --
+    Hindsight-Naive     : 93.19% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft -1.63 ( 1/43, p=0.0000)
+    Hindsight-SoftBayes : 94.82% | vs Naive +1.63 (42/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+    Hindsight-DualGate  : 94.85% | vs Naive +1.66 (40/43, p=0.0000) | vs Soft +0.03 (26/43, p=0.0708)
+    Hindsight-AdaptGate : 94.88% | vs Naive +1.70 (42/43, p=0.0000) | vs Soft +0.06 (19/43, p=0.7168)
+    Hindsight-Oracle    : 95.54% | vs Naive +2.35 (42/43, p=0.0000) | vs Soft +0.72 (37/43, p=0.0000)
+  -- Noise 15% --
+    Hindsight-Naive     : 92.09% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft -2.41 ( 1/43, p=0.0000)
+    Hindsight-SoftBayes : 94.50% | vs Naive +2.41 (42/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+    Hindsight-DualGate  : 94.72% | vs Naive +2.63 (42/43, p=0.0000) | vs Soft +0.22 (28/43, p=0.0062)
+    Hindsight-AdaptGate : 94.79% | vs Naive +2.71 (43/43, p=0.0000) | vs Soft +0.30 (22/43, p=0.1469)
+    Hindsight-Oracle    : 95.54% | vs Naive +3.45 (43/43, p=0.0000) | vs Soft +1.04 (38/43, p=0.0000)
+  -- Noise 20% --
+    Hindsight-Naive     : 90.31% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft -3.65 ( 1/43, p=0.0000)
+    Hindsight-SoftBayes : 93.97% | vs Naive +3.65 (42/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+    Hindsight-DualGate  : 94.56% | vs Naive +4.25 (42/43, p=0.0000) | vs Soft +0.60 (33/43, p=0.0002)
+    Hindsight-AdaptGate : 94.29% | vs Naive +3.97 (43/43, p=0.0000) | vs Soft +0.32 (29/43, p=0.0197)
+    Hindsight-Oracle    : 95.54% | vs Naive +5.22 (43/43, p=0.0000) | vs Soft +1.57 (38/43, p=0.0000)
+  -- Noise 25% --
+    Hindsight-Naive     : 88.59% | vs Naive +0.00 ( 0/43, p=1.0000) | vs Soft -4.76 ( 0/43, p=0.0000)
+    Hindsight-SoftBayes : 93.34% | vs Naive +4.76 (43/43, p=0.0000) | vs Soft +0.00 ( 0/43, p=1.0000)
+    Hindsight-DualGate  : 94.31% | vs Naive +5.72 (42/43, p=0.0000) | vs Soft +0.97 (34/43, p=0.0000)
+    Hindsight-AdaptGate : 93.37% | vs Naive +4.78 (43/43, p=0.0000) | vs Soft +0.03 (20/43, p=0.8268)
+    Hindsight-Oracle    : 95.54% | vs Naive +6.95 (43/43, p=0.0000) | vs Soft +2.19 (42/43, p=0.0000)
+
+=== EXP C [DB6] Champion Combo (AIRM-W+MB3-Iso+RDA) & AdaptGate (N=10, 109.2s) ===
+  [1-cue]
+    R20:Log40+TS10  : 48.87% | vs R20 +0.00 (CI +0.00,+0.00,  0/10, p=1.0000)
+    AIRM-W+MB3-Iso  : 49.82% | vs R20 +0.95 (CI +0.54,+1.36, 10/10, p=0.0020)
+    AIRM-W+MB3-RDA  : 49.98% | vs R20 +1.12 (CI +0.74,+1.49, 10/10, p=0.0020)
+  [Cross-day acc]
+    R20:Log40+TS10  : 50.22% | vs R20 +0.00 (CI +0.00,+0.00,  0/10, p=1.0000)
+    AIRM-W+MB3-Iso  : 50.61% | vs R20 +0.40 (CI -0.54,+1.33,  6/10, p=0.5566)
+    AIRM-W+MB3-RDA  : 52.64% | vs R20 +2.43 (CI +0.09,+4.77,  8/10, p=0.0273)
+  [Zero-shot]
+    R20:Log40+TS10  : 41.36% | vs R20 +0.00 (CI +0.00,+0.00,  0/10, p=1.0000)
+    AIRM-W+MB3-Iso  : 41.36% | vs R20 +0.01 (CI -0.94,+0.95,  4/10, p=1.0000)
+    AIRM-W+MB3-RDA  : 41.59% | vs R20 +0.23 (CI -1.42,+1.88,  7/10, p=0.6250)
+  -- Noise  0% --
+    Hindsight-Naive     : 64.23% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +1.24 (10/10, p=0.0020)
+    Hindsight-SoftBayes : 62.99% | vs Naive -1.24 ( 0/10, p=0.0020) | vs Soft +0.00 ( 0/10, p=1.0000)
+    Hindsight-DualGate  : 61.75% | vs Naive -2.48 ( 0/10, p=0.0020) | vs Soft -1.25 ( 1/10, p=0.0059)
+    Hindsight-AdaptGate : 63.64% | vs Naive -0.59 ( 0/10, p=0.0020) | vs Soft +0.65 ( 9/10, p=0.0059)
+    Hindsight-Oracle    : 64.23% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +1.24 (10/10, p=0.0020)
+  -- Noise  5% --
+    Hindsight-Naive     : 62.95% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +1.00 ( 9/10, p=0.0039)
+    Hindsight-SoftBayes : 61.94% | vs Naive -1.00 ( 1/10, p=0.0039) | vs Soft +0.00 ( 0/10, p=1.0000)
+    Hindsight-DualGate  : 60.93% | vs Naive -2.02 ( 1/10, p=0.0039) | vs Soft -1.01 ( 3/10, p=0.0273)
+    Hindsight-AdaptGate : 62.68% | vs Naive -0.26 ( 3/10, p=0.0840) | vs Soft +0.74 ( 9/10, p=0.0039)
+    Hindsight-Oracle    : 64.23% | vs Naive +1.28 (10/10, p=0.0020) | vs Soft +2.28 (10/10, p=0.0020)
+  -- Noise 10% --
+    Hindsight-Naive     : 61.16% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +0.65 ( 8/10, p=0.0371)
+    Hindsight-SoftBayes : 60.51% | vs Naive -0.65 ( 2/10, p=0.0371) | vs Soft +0.00 ( 0/10, p=1.0000)
+    Hindsight-DualGate  : 59.65% | vs Naive -1.51 ( 3/10, p=0.0488) | vs Soft -0.86 ( 4/10, p=0.1602)
+    Hindsight-AdaptGate : 61.23% | vs Naive +0.07 ( 6/10, p=0.6953) | vs Soft +0.72 ( 9/10, p=0.0039)
+    Hindsight-Oracle    : 64.23% | vs Naive +3.07 (10/10, p=0.0020) | vs Soft +3.72 (10/10, p=0.0020)
+  -- Noise 15% --
+    Hindsight-Naive     : 59.87% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +0.53 ( 8/10, p=0.0645)
+    Hindsight-SoftBayes : 59.34% | vs Naive -0.53 ( 2/10, p=0.0645) | vs Soft +0.00 ( 0/10, p=1.0000)
+    Hindsight-DualGate  : 58.88% | vs Naive -0.99 ( 3/10, p=0.1309) | vs Soft -0.46 ( 5/10, p=0.8457)
+    Hindsight-AdaptGate : 60.06% | vs Naive +0.19 ( 5/10, p=0.7695) | vs Soft +0.72 (10/10, p=0.0020)
+    Hindsight-Oracle    : 64.23% | vs Naive +4.36 (10/10, p=0.0020) | vs Soft +4.89 (10/10, p=0.0020)
+  -- Noise 20% --
+    Hindsight-Naive     : 58.28% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +0.33 ( 6/10, p=0.3223)
+    Hindsight-SoftBayes : 57.95% | vs Naive -0.33 ( 4/10, p=0.3223) | vs Soft +0.00 ( 0/10, p=1.0000)
+    Hindsight-DualGate  : 57.83% | vs Naive -0.45 ( 4/10, p=0.9219) | vs Soft -0.12 ( 5/10, p=0.6250)
+    Hindsight-AdaptGate : 58.60% | vs Naive +0.32 ( 7/10, p=0.1055) | vs Soft +0.65 (10/10, p=0.0020)
+    Hindsight-Oracle    : 64.23% | vs Naive +5.95 (10/10, p=0.0020) | vs Soft +6.28 (10/10, p=0.0020)
+  -- Noise 25% --
+    Hindsight-Naive     : 56.29% | vs Naive +0.00 ( 0/10, p=1.0000) | vs Soft +0.03 ( 6/10, p=0.8457)
+    Hindsight-SoftBayes : 56.26% | vs Naive -0.03 ( 4/10, p=0.8457) | vs Soft +0.00 ( 0/10, p=1.0000)
+    Hindsight-DualGate  : 56.42% | vs Naive +0.13 ( 5/10, p=0.8457) | vs Soft +0.16 ( 6/10, p=0.3750)
+    Hindsight-AdaptGate : 56.75% | vs Naive +0.46 ( 7/10, p=0.2324) | vs Soft +0.49 ( 9/10, p=0.0039)
+    Hindsight-Oracle    : 64.23% | vs Naive +7.94 (10/10, p=0.0020) | vs Soft +7.97 (10/10, p=0.0020)
