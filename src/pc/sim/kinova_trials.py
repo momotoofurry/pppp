@@ -16,6 +16,7 @@
 """
 import argparse
 import csv
+import json
 import os
 import select
 import socket
@@ -26,6 +27,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'assist'))
+import profile_guard as PG  # noqa: E402
 import scenes as SC  # noqa: E402
 
 COLS = ['trial', 'practice', 'target_obj', 'target_shelf', 'outcome', 'time_s', 'put_obj', 'put_shelf',
@@ -186,7 +188,7 @@ class Session:
             time.sleep(0.05)
 
 
-def summary(rows, say=print):
+def summary(rows, say=print, manifest_path=None):
     sc = [r for r in rows if not int(r['practice'])]
     if not sc:
         return
@@ -196,13 +198,22 @@ def summary(rows, say=print):
     say(f'計分試驗 {len(sc)} 個：成功 {len(ok)}（{100 * len(ok) / len(sc):.1f} %）；'
         f'成功試驗的時間中位數 {np.nanmedian(t) if len(ok) else float("nan"):.1f} s；'
         f'鎖錯物體 {np.mean([int(r["wrong_lock_obj"]) for r in sc]):.2f}、鎖錯架子 '
-        f'{np.mean([int(r["wrong_lock_shelf"]) for r in sc]):.2f} 次／試驗')
+        f'{np.mean([int(r["wrong_lock_shelf"]) for r in sc]):.2f} 次／試驗；空抓 {sum(int(r["air_grasp"]) for r in sc)} 次')
     other = {}
     for r in sc:
         if r['outcome'] != 'success':
             other[r['outcome']] = other.get(r['outcome'], 0) + 1
     if other:
         say('失敗：' + '、'.join(f'{k} {v}' for k, v in other.items()))
+    if manifest_path and os.path.isfile(manifest_path):
+        m = json.load(open(manifest_path, encoding='utf-8'))
+        diag = m.get('conf_sm_diagnostics') or {}
+        if diag:
+            say(f'PREREG_R21 §2.4 診斷：ConfRate={100 * diag.get("conf_rate", 0):.1f}%、'
+                f'expired={100 * diag.get("expired_rate", 0):.1f}% (flagged={diag.get("expired_flagged")})、'
+                f'fallback={diag.get("fallback_duration_pct", 0):.1f}%、'
+                f'apply_lat_med={diag.get("apply_latency_s_median")} s、'
+                f'MCU_events={diag.get("confirmed_events_mcu")}')
     say('（K1 用兩天合計判定：成功率 >= 80 % 且沒有系統造成的安全事件）')
 
 
@@ -217,15 +228,18 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
     m = sub.add_parser('make')
+    m.add_argument('--profile', choices=['none', 't1_r21'], default='none')
     m.add_argument('--scene', default='crowded')
     m.add_argument('--n', type=int, default=24)
     m.add_argument('--practice', type=int, default=2)
     m.add_argument('--seed', type=int, required=True)
     m.add_argument('--out', required=True)
     r = sub.add_parser('run')
+    r.add_argument('--profile', choices=['none', 't1_r21'], default='none')
     r.add_argument('--list', required=True)
     r.add_argument('--scene', default='crowded')
     r.add_argument('--events', default='task_events.csv')
+    r.add_argument('--manifest', default=None, help='Optional assist_ros manifest JSON for PREREG_R21 §2.4 summary')
     r.add_argument('--out', required=True)
     r.add_argument('--port', type=int, default=50570)
     r.add_argument('--limit', type=float, default=90.0)
@@ -233,6 +247,14 @@ def main():
     r.add_argument('--auto', action='store_true')
     r.add_argument('--only', type=int, default=0, help='run only the first N rows (rehearsal)')
     a = ap.parse_args()
+    if a.profile == 't1_r21':
+        prof_cfg, prof_sha, _ = PG.load_profile_yaml()
+        a.scene = str(prof_cfg.get('scene', 'crowded12'))
+        if a.cmd == 'run':
+            a.limit = float(prof_cfg.get('day2_design_c', {}).get('live_trial_limit_s', 75.0))
+        elif a.cmd == 'make' and a.n == 24:
+            a.n = 12  # Design C Day-2 live block: 12 scored crowded12 trials (2 per bottle, ~12 min)
+        print(f'[kinova_trials profile=t1_r21] sha256={prof_sha[:12]}... scene={a.scene}', flush=True)
     if a.cmd == 'make':
         rows = make_list(a.scene, a.n, a.practice, a.seed)
         with open(a.out, 'w', newline='', encoding='utf-8') as f:
@@ -276,7 +298,7 @@ def main():
                         if stdin_line() is not None:
                             break
                         time.sleep(0.2)
-    summary(done)
+    summary(done, manifest_path=a.manifest)
 
 
 if __name__ == '__main__':

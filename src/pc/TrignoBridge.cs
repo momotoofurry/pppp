@@ -92,7 +92,8 @@ static class Proto
     public const byte SAMPLES = 0x01, CONTROL = 0x02, COMMAND = 0x81, STATUS = 0x82, PRED = 0x83;
     public const byte STREAM_RESET = 1, CAL_START = 2, CAL_END = 3, CALIBRATE = 4, SET_DECISION = 5, SET_REPORT = 6,
                       ALIGN_START = 7, ALIGN_END = 8, LOAD = 9, SET_ADAPT = 10;
-    public const byte FORGET = 11, TASK_LABEL = 12, SET_GATE = 13, SET_CLASSES = 14, LABEL_RANGE = 15;   // LDA firmware (rt_lda.h)
+    public const byte FORGET = 11, TASK_LABEL = 12, SET_GATE = 13, SET_CLASSES = 14, LABEL_RANGE = 15,
+                      CBLE_LOCK_W = 16;                                     // LDA / R21 CB-LE firmware (rt_lda.h)
     public const byte SET_REJECT = SET_DECISION;                            // the LDA firmware's meaning of 5
     public const int CH = 8, FRAMES_PER_PACKET = 20, MAX_PAYLOAD = 512, OVERHEAD = 9;
     public const double LSB_VOLT = 2.5e-7;
@@ -822,6 +823,12 @@ static class Program
         else if (c == "cal" && p.Length == 2) {
             int g = int.Parse(p[1]);
             if (g < 0 || g >= Proto.K) { Console.WriteLine("gesture 0-" + (Proto.K - 1) + ": " + Proto.GestureList()); return false; }
+            if (lda && needsForgetBeforeEnroll) {
+                Console.WriteLine("  [R21 host precondition] auto-sending RTL_FORGET before new enrollment session");
+                Send(Proto.Control(Proto.FORGET));
+                needsForgetBeforeEnroll = false;
+                Thread.Sleep(50);
+            }
             StartAuto(Proto.CAL_START, g, Proto.CAL_END, CAL_FRAMES, "calend (auto, " + CAL_S + " s): you can relax");
             Console.WriteLine(string.Format(IC, "[{0:F1} s] cal {1} ({2}): do the gesture now and hold it; calend comes by itself after {3} s",
                                             clock.Elapsed.TotalSeconds, g, Proto.GESTURES[g], CAL_S));
@@ -843,7 +850,11 @@ static class Program
                                             clock.Elapsed.TotalSeconds));
             return true;
         }
-        else if (c == "calibrate") Send(Proto.Control(Proto.CALIBRATE));
+        else if (c == "calibrate") {
+            Send(Proto.Control(Proto.CALIBRATE));
+            if (lda) needsForgetBeforeEnroll = true;
+        }
+        else if (lda && c == "lockw") Send(Proto.Control(Proto.CBLE_LOCK_W));
         else if (c == "load") Send(Proto.Control(Proto.LOAD));
         else if (c == "adapt" && p.Length == 2 && (p[1] == "0" || p[1] == "1")) {
             Send(Proto.Control(Proto.SET_ADAPT, int.Parse(p[1])));
@@ -879,15 +890,25 @@ static class Program
                 Console.WriteLine("range <first window> <last window> <class 0-" + (Proto.K - 1) + ">"); return false; }
             Send(Proto.Control(Proto.LABEL_RANGE, (int)w0, (int)w1, cls));
         }
-        else if (lda && c == "preset" && p.Length == 2 && p[1] == "s7") {
-            if (Proto.K != 9) { Console.WriteLine("preset s7 needs --classes 9"); return false; }
-            bool all = DoCommand1("classes 0x1CF") & DoCommand1("gate 50 2") & DoCommand1("reject 0 0 5 2");
-            Console.WriteLine("  preset s7: S7 (no Point / ThumbUp), activity gate 0.5 x median gesture, k 5, stop k 2 (report 35.79)");
+        else if (lda && c == "preset" && p.Length == 2 && (p[1] == "s7" || p[1] == "s7_r21")) {
+            if (Proto.K != 9) { Console.WriteLine("preset " + p[1] + " needs --classes 9"); return false; }
+            bool all = true;
+            if (p[1] == "s7_r21") {
+                all &= DoCommand1("forget");
+                Thread.Sleep(50);
+            }
+            all &= DoCommand1("classes 0x1CF") & DoCommand1("gate 50 2") & DoCommand1("reject 0 0 5 2");
+            if (p[1] == "s7_r21") {
+                all &= DoCommand1("report 3");
+                Console.WriteLine("  preset s7_r21: FORGET + S7 (0x1CF) + gate 50 2 + reject 0 0 5 2 + report 3 (PREREG_R21)");
+            } else {
+                Console.WriteLine("  preset s7: S7 (no Point / ThumbUp), activity gate 0.5 x median gesture, k 5, stop k 2 (report 35.79)");
+            }
             return all;
         }
         else if (c == "report" && p.Length == 2) Send(Proto.Control(Proto.SET_REPORT, int.Parse(p[1])));
         else if (c == "status") return true;
-        else if (c == "forget") Send(Proto.Control(Proto.FORGET));
+        else if (c == "forget") { Send(Proto.Control(Proto.FORGET)); needsForgetBeforeEnroll = false; }
         else if (c == "gate" && p.Length == 3) {
             int k = int.Parse(p[1]), mode = int.Parse(p[2]);
             if (k < 0 || k > 65535 || mode < 0 || mode > 2) { Console.WriteLine("gate <k_x100 0-65535> <mode 0|1|2>"); return false; }
@@ -901,12 +922,13 @@ static class Program
             return true;                                          // quiet: one per robot command
         }
         else { Console.WriteLine("? reset | cal <0-5> | calend | calibrate | load | adapt <0|1> | verify <0-5> | align | decision <tau_permille> <k> | report <0|1> | note <text> | status | quit"
-                                 + (lda ? " | forget | gate <k_x100> <mode> | classes <mask> | reject <margin> <dist2> <k> [<k_rest>] | preset s7 | task <e> <mask> [window] | range <first> <last> <class>" : "")); return false; }
+                                 + (lda ? " | forget | lockw | gate <k_x100> <mode> | classes <mask> | reject <margin> <dist2> <k> [<k_rest>] | preset s7|s7_r21 | task <e> <mask> [window] | range <first> <last> <class>" : "")); return false; }
         Console.WriteLine(string.Format(IC, "[{0:F1} s] sent: {1}", clock.Elapsed.TotalSeconds, line.Trim()));
         return true;
     }
 
     static bool lda;
+    static volatile bool needsForgetBeforeEnroll = true;          // R21 host precondition: always FORGET before 1st enrollment too
     public static int TaskLabelsSent;
 
     // "task,<expected>,<mask>,<window>" from kinova_bridge.py --task-labels -> RTL_TASK_LABEL (and ops.csv)
@@ -986,9 +1008,10 @@ static class Program
         }
         if (type == Proto.STATUS && p.Length >= 8) {
             int ev = p[0], v = BitConverter.ToInt32(p, 4);
-            if (lda && ev >= 16 && ev <= 21) {
+            if (lda && ev >= 16 && ev <= 22) {
                 string[] ln = { "forgot", "fit took (us)", "task label (class x 1000 + 999 q; < 0 refused)", "task update took (us)",
-                                "activity gate threshold (nV)", "range label (windows added; < 0 refused)" };
+                                "activity gate threshold (nV)", "range label (windows added; < 0 refused)",
+                                "cble lock_w (phase-1 windows)" };
                 return string.Format(IC, "status,,,,,,,,{0},{1}", ln[ev - 16], v);
             }
             string[] names = { "", "calibrated (0 = ok)", "self-calibration blocks", "packets lost", "calibration windows", "rotation",
@@ -1034,7 +1057,7 @@ static class Program
         fwdPred = Get(a, "fwd-pred", "0") == "1";
         if (fwdPred) Console.WriteLine("--fwd-pred 1: every PRED goes to the UDP ports too (heartbeat; needs 'report 1' or 'report 3')");
         string preset = Get(a, "preset", "");
-        if (preset != "" && (preset != "s7" || !lda || Proto.K != 9)) { Console.WriteLine("--preset: only s7, with --firmware lda --classes 9"); return 1; }
+        if (preset != "" && ((preset != "s7" && preset != "s7_r21") || !lda || Proto.K != 9)) { Console.WriteLine("--preset: s7 or s7_r21, with --firmware lda --classes 9"); return 1; }
         Console.WriteLine(gateOn ? "alignment gate on: board commands are forwarded only after a good 'align' (--gate 0: off)"
                                  : "alignment gate off");
         if (portName.StartsWith("file:")) {

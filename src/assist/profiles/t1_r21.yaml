@@ -1,0 +1,49 @@
+# Frozen PREREG_R21 T1 Confirmatory Study Profile (s7_4ch_r21_k9)
+# SHA-256 of this file is verified at startup and logged into the session manifest.
+# Do NOT modify after multi-subject data collection begins without a timestamped addendum.
+profile: t1_r21
+firmware_preset: s7_4ch_r21_k9
+scene: crowded12
+lock_rule: intent
+level: 0.6
+grip: gripper
+grip_check: true
+deadman_s: 0.5
+send_labels: true
+label_classes: active
+dual_rate: false
+imu_clutch: false
+auto_grasp_pose: false
+vision_enabled: false
+llm_prior_enabled: false
+forbidden_ros_nodes:
+  - vision_depth_cluster
+  - vision_objects
+  - vision_yolo
+  - llm_prior
+  - imu_mouse_pad
+forbidden_ros_topics:
+  - /assist_world/objects
+  - /llm_prior
+conf_sm:
+  k_latch: 5
+  k_rest: 2
+  t_rev_win: 15
+  dir_head_trim: 2
+  dir_tail_trim: 2
+  grip_head_trim: 1
+  grip_tail_trim: 1
+  min_core: 3
+  max_seg_windows: 12
+  max_events_per_class: 8
+  max_age_windows: 200
+  expired_flag_thr: 0.20
+  cble_min_seen: 3
+day2_design_c:
+  pre_probe_reps: 1
+  pre_probe_rest_min: 2.0
+  live_trials_target: 12
+  live_trial_limit_s: 90
+  post_probe_reps: 3
+  post_probe_dedicated_rest_min: 3.0
+  inter_cue_guard_win: 5

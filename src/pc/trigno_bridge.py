@@ -132,6 +132,18 @@ def parse_control(line):
         return (PR.CAL_END,)
     if c == 'calibrate':
         return (PR.CALIBRATE,)
+    if c == 'lockw':
+        return (PR.RTL_CBLE_LOCK_W,)
+    if c == 'forget':
+        return (PR.RTL_FORGET,)
+    if c == 'classes' and len(p) == 2:
+        return (PR.RTL_SET_CLASSES, int(p[1], 0))
+    if c == 'gate' and len(p) == 3:
+        return (PR.RTL_SET_GATE, int(p[1]), int(p[2]))
+    if c == 'reject' and len(p) in (4, 5):
+        return (PR.RTL_SET_REJECT,) + tuple(int(v) for v in p[1:])
+    if c == 'range' and len(p) == 4:
+        return (PR.RTL_LABEL_RANGE, int(p[1]), int(p[2]), int(p[3]))
     if c == 'decision' and len(p) == 3:
         return (PR.SET_DECISION, int(p[1]), int(p[2]))
     if c == 'report' and len(p) == 2:
@@ -142,7 +154,7 @@ def parse_control(line):
 
 
 def task_forwarder(port, link, enc, lock, stop, counter=None):
-    """UDP 127.0.0.1:<port> 'task,<e>,<mask>,<window>' -> RTL_TASK_LABEL on the link (thread)"""
+    """UDP 127.0.0.1:<port> 'task,<e>,<mask>,<window>' OR 'range,<first>,<last>,<cls>' -> MCU (thread)"""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.bind(('127.0.0.1', port))
     s.settimeout(0.1)
@@ -150,6 +162,19 @@ def task_forwarder(port, link, enc, lock, stop, counter=None):
         try:
             b, _ = s.recvfrom(256)
         except socket.timeout:
+            continue
+        txt = b.decode('ascii', 'replace').strip()
+        f = txt.split(',')
+        if len(f) == 4 and f[0] == 'range':
+            try:
+                w0, w1, cls = int(f[1]), int(f[2]), int(f[3])
+            except ValueError:
+                continue
+            if w1 >= w0 >= 0 and 0 <= cls <= 8:
+                with lock:
+                    link.write(enc.label_range(w0, w1, cls))
+                if counter is not None:
+                    counter.append(('range', w0, w1, cls))
             continue
         lab = TL.parse_datagram(b)
         if lab is None:

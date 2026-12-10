@@ -43,9 +43,11 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
 sys.path.insert(0, os.path.join(HERE, '..', 'pc'))
 import assist_sim as S  # noqa: E402
+import conf_sm as CM  # noqa: E402
 import labeler as LB  # noqa: E402
 import modes as M  # noqa: E402
 import modes_sim as MS  # noqa: E402
+import scenes as SC  # noqa: E402
 import check_rt_lda as R  # noqa: E402
 import protocol as PR  # noqa: E402
 import selftest_analysis as SA  # noqa: E402
@@ -63,6 +65,8 @@ LOCK_RULE = 'none'
 UX_V2 = False
 UX_V3 = False
 DUAL_RATE = False
+LABELER_MODE = 'legacy'
+FW_NAME = 's7'
 DUMP = None                  # 35.94: per-step rows (list) when --dump-steps is given
 CONF = None                  # 35.94: (s_min, m_full) of the EMG-confidence speed, or None (off)
 CONF_INFER = None            # 35.94c: m_full of the confidence-weighted goal inference, or None (off)
@@ -76,15 +80,22 @@ FPP = 20
 
 def build9(fw='s7'):
     import subprocess
-    if fw in ('s7_4ch_r20', 's7_4ch_r4'):
-        lib_path = f'/work/build/c/librtl9_{fw[3:]}.so'
+    out_dir = '/work/build/c' if os.path.isdir('/work/build/c') else '/tmp'
+    if fw == 's7_4ch_r21_k9':
+        lib_path = os.path.join(out_dir, 'librtl9_s7_4ch_r21_k9.so')
+        src = [os.path.join(R.CSRC, f) for f in R.SRC + ['riemann4.c', 'cb_le.c']]
+        flags = ['-DFE_CH=4', '-DFE_LOG_AMP=1', '-DFE_RIEMANN=1', '-DFE_MB3=1', '-DRTL_CB_LE=1',
+                 '-DLD_DIM=70', '-DRTL_HIST=256', '-DRTL_LABEL_MAX=480',
+                 '-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DCBLE_MAX_CLASSES=9']
+    elif fw in ('s7_4ch_r20', 's7_4ch_r4'):
+        lib_path = os.path.join(out_dir, f'librtl9_{fw[3:]}.so')
         src = [os.path.join(R.CSRC, f) for f in R.SRC + ['riemann4.c']]
         flags = ['-DFE_CH=4', '-DFE_LOG_AMP=1', '-DFE_RIEMANN=1', '-DLD_DIM=50',
                  '-DRTL_HIST=600', '-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DRTL_LABEL_MAX=810']
         if fw == 's7_4ch_r4':
             flags.append('-DRTL_ONLINE_R4=1')
     else:
-        lib_path = '/work/build/c/librtl9.so'
+        lib_path = os.path.join(out_dir, 'librtl9.so')
         src = [os.path.join(R.CSRC, f) for f in R.SRC]
         flags = ['-DLD_CLASSES=9', '-DDC_CLASSES=9', '-DRTL_LABEL_MAX=810']
     deps = src + [s[:-1] + 'h' for s in src]
@@ -170,10 +181,13 @@ class Board:
         self.preds = []                                        # 35.94: (window, top, accepted, margin_x100, gated)
         self.txcb = R.TX(self._tx)
         lib.rtl_init(ctypes.byref(R.Config(self.txcb, R.NOW(0), 0, 0, 0, 5)))
+        if FW_NAME == 's7_4ch_r21_k9':
+            self._ctl(11)                                      # mandatory RTL_FORGET precondition
         self._ctl(14, bytes([MASK & 0xFF, MASK >> 8]))
         self._ctl(13, bytes([50, 0, 2]))
         self._ctl(5, bytes([0, 0, 0, 0, 5, 2, FAST[0], FAST[1] & 0xFF, FAST[1] >> 8]))   # 35.95: fast switch
-        self._ctl(6, bytes([3 if (DUMP is not None or CONF is not None or CONF_INFER is not None) else 2]))
+        need_pred = (DUMP is not None or CONF is not None or CONF_INFER is not None or LABELER_MODE == 'conf_sm')
+        self._ctl(6, bytes([3 if need_pred else 2]))
         self._ctl(1)
         q = d['q']
         day = d['day']
@@ -185,21 +199,46 @@ class Board:
             if i == len(rows) or rows[i] != rows[i - 1] + 1 or lab[i] != lab[i - 1]:
                 runs.append((rows[s0], rows[i - 1], lab[s0]))
                 s0 = i
-        before = {(a * SA.STEP + SA.WIN) // FPP - 1: g for a, _, g in runs}
-        after = {(b * SA.STEP + SA.WIN) // FPP - 1 for _, b, _ in runs}
-        fit_after = max(after)
-        for k in range(fit_after + 1):
-            b = b''
-            if k in before:
-                b += R.ctl(self.enc, 2, bytes([int(before[k])]))
-            b += self.enc.packet(PR.SAMPLES, q[k * FPP:(k + 1) * FPP].tobytes())
-            if k in after:
-                b += R.ctl(self.enc, 3)
-            if k == fit_after:
-                b += R.ctl(self.enc, 4)
-            self._send(b)
-            if k == fit_after:
-                lib.rtl_idle()
+        if FW_NAME == 's7_4ch_r21_k9':
+            # Exact 2-phase Day-1 whitening enrollment: first run/class -> RTL_CBLE_LOCK_W (16), rest -> RTL_FIT (4)
+            p1, p2, seen = [], [], set()
+            for r_ in runs:
+                g = int(r_[2])
+                if g not in seen:
+                    p1.append(r_)
+                    seen.add(g)
+                else:
+                    p2.append(r_)
+            def _stream_runs(rlist):
+                for a_w, b_w, g_c in rlist:
+                    self._ctl(1)
+                    self._ctl(2, bytes([int(g_c)]))
+                    s_start = max(0, a_w * SA.STEP)
+                    s_end = min(len(q), b_w * SA.STEP + SA.WIN)
+                    for i in range(s_start, s_end - FPP + 1, FPP):
+                        self._send(self.enc.packet(PR.SAMPLES, q[i:i + FPP].tobytes()))
+                    self._ctl(3)
+            _stream_runs(p1)
+            self._ctl(16)                                      # RTL_CBLE_LOCK_W
+            assert any(e == 22 and v > 0 for e, v in self.status), self.status
+            _stream_runs(p2)
+            self._ctl(4)                                       # RTL_FIT
+        else:
+            before = {(a * SA.STEP + SA.WIN) // FPP - 1: g for a, _, g in runs}
+            after = {(b * SA.STEP + SA.WIN) // FPP - 1 for _, b, _ in runs}
+            fit_after = max(after)
+            for k in range(fit_after + 1):
+                b = b''
+                if k in before:
+                    b += R.ctl(self.enc, 2, bytes([int(before[k])]))
+                b += self.enc.packet(PR.SAMPLES, q[k * FPP:(k + 1) * FPP].tobytes())
+                if k in after:
+                    b += R.ctl(self.enc, 3)
+                if k == fit_after:
+                    b += R.ctl(self.enc, 4)
+                self._send(b)
+                if k == fit_after:
+                    lib.rtl_idle()
         assert [v for e, v in self.status if e == 1] == [0], self.status
         self._ctl(1)                                           # stream reset before the session
         self.windows = 0
@@ -283,11 +322,13 @@ def prior_vec(rng, n, target):
     return v, named == target
 
 
-def trial(board, player, rng, labels_on, st, prng=None):
+def trial(board, player, rng, labels_on, st, prng=None, csm=None):
     ma = M.ModeAssist(MS.OBJ, MS.SHELVES, rule='mix', grip_cmds=GRIP_CMDS, lock_dwell=LOCK_DWELL,
                       lock_rule=LOCK_RULE, level=LEVEL, ux_v2=UX_V2, ux_v3=UX_V3, dual_rate=DUAL_RATE)
-    lab = LB.Labeler(ma)
-    t_obj = int(rng.integers(3))
+    lab = LB.Labeler(ma) if csm is None else None
+    if csm is not None:
+        csm.reset_trial()
+    t_obj = int(rng.integers(len(MS.OBJ)))
     free = [k for k in range(len(MS.SHELVES))
             if all(np.linalg.norm(o[:2] - MS.SHELVES[k][:2]) > 0.06 or abs(o[2] - (MS.SHELVES[k][2] + M.OBJ_H / 2)) > 0.03
                    for o in MS.OBJ)]
@@ -302,7 +343,8 @@ def trial(board, player, rng, labels_on, st, prng=None):
     x = MS.X0.copy()
     hist = [x.copy()] * (S.REACT + 1)
     last_lock, wrong_lock, held = None, 0, 0
-    lab_w, lab_want = {}, {}
+    lab_w, lab_want, win_want = {}, {}, {}
+    prev_m, prev_phase = 1, 'free'
     for t in range(MS.T_MAX):
         want = MS.user(ma, hist[-1 - S.REACT], t_obj, t_shelf, board.est)
         if GRIP_CMDS and want == 'rest' and ma.m == 2 and ma.lowering is None and not ma.wait_release:
@@ -314,9 +356,15 @@ def trial(board, player, rng, labels_on, st, prng=None):
         n0 = len(board.events)
         p0 = len(board.preds)
         board.feed(player.frames(want))
+        for w_, top_, acc_, mg_, gt_ in board.preds[p0:]:
+            win_want[w_] = want
+            if csm is not None:
+                csm.on_pred(w_, top_, acc_, gt_, mg_)
         for w, cls in board.events[n0:]:
             board.est = NAME[cls]
             board.last_w, board.last_step = w, board.step
+            if csm is not None:
+                csm.on_command(w, NAME[cls], cls)
         board.step += 1
         cmd = board.est if board.est in DIRS or (GRIP_CMDS and board.est in M.GRIPS) else 'rest'
         if DUMP is not None:
@@ -325,10 +373,12 @@ def trial(board, player, rng, labels_on, st, prng=None):
             DUMP.append(dict(CUR, t=t, want=want, cmd=cmd, top=NAME.get(top, top), acc=acc, margin=mg, gated=gated,
                              n_pred=len(pr), m=ma.m, held=ma.held is not None))
         # 35.83 window of this step, as assist_ros.py board estimates it
-        w_now = None if board.last_w is None else board.last_w + (board.step - 1 - board.last_step)
-        lab.before(cmd if cmd in DIRS else 'rest', x)
-        lab_w[lab.k] = w_now
-        lab_want[lab.k] = want
+        w_now = (board.preds[-1][0] if board.preds else
+                 (None if board.last_w is None else board.last_w + (board.step - 1 - board.last_step)))
+        if lab is not None:
+            lab.before(cmd if cmd in DIRS else 'rest', x)
+            lab_w[lab.k] = w_now
+            lab_want[lab.k] = want
         if want in DIRS:
             st['dir_steps'] += 1
             st['dir_wrong'] += cmd in DIRS and cmd != want
@@ -339,6 +389,14 @@ def trial(board, player, rng, labels_on, st, prng=None):
                 ma.conf = M.conf_scale(acc_ == 1 and NAME.get(top_) == cmd, mg_, 0.0, CONF_INFER)
             else:
                 ma.conf = 1.0
+        h0 = ma.held
+        if csm is not None:
+            if ma.m == 2 and ma.phase == 'out':
+                csm.set_phase('retract')
+            elif ma.held is None:
+                csm.set_phase('approach')
+            else:
+                csm.set_phase('carry')
         v = ma.step(cmd if cmd != 'rest' else None, x)
         if CONF is not None and cmd in DIRS:
             pr_ = board.preds[p0:]
@@ -350,24 +408,50 @@ def trial(board, player, rng, labels_on, st, prng=None):
                 v = v * sc_
                 st['conf_scale'] += sc_
                 st['conf_n'] += 1
-        new = lab.after()
-        for k_, lb in new:                                 # label vs what the simulated user meant at that step
-            st['lab_n'] += 1
-            st['lab_ok'] += lab_want.get(k_) == lb
-        if labels_on and new:
-            runs = []
-            for k_, lb in sorted(new):
-                w_ = lab_w.get(k_)
-                if w_ is None or lb not in LABEL_CLASSES:
-                    continue
-                if runs and runs[-1][2] == lb and w_ == runs[-1][1] + 1:
-                    runs[-1][1] = w_
-                elif not (runs and runs[-1][2] == lb and w_ == runs[-1][1]):
-                    runs.append([w_, w_, lb])
-            for w0, w1, lb in runs:
-                r = board.label(w0, w1, CLS[lb])
-                st['ranges'] += 1
-                st['added'] += max(r or 0, 0)
+        if csm is not None:
+            def _flush_csm(ms_name):
+                emitted = csm.on_milestone(ms_name, w_now=w_now)
+                for rc in emitted:
+                    for ww in range(rc.first_w, rc.last_w + 1):
+                        if ww in win_want:
+                            st['lab_n'] += 1
+                            st['lab_ok'] += (CLS.get(win_want[ww], -1) == rc.cls)
+                    if labels_on:
+                        r = board.label(rc.first_w, rc.last_w, rc.cls)
+                        st['ranges'] += 1
+                        if r is not None and r > 0:
+                            st['added'] += r
+                        elif r == -1:
+                            st['ev_expired'] += 1
+                        csm.on_mcu_range_ack(r if r is not None else -2, w_ack=w_now)
+            if h0 is None and ma.held is not None:
+                _flush_csm('pick_confirmed')
+            if h0 is not None and ma.held is None:
+                _flush_csm('place_confirmed')
+            if prev_m == 2 and prev_phase == 'out' and ma.m == 1:
+                _flush_csm('retract_confirmed')
+            prev_m, prev_phase = ma.m, ma.phase
+        else:
+            new = lab.after()
+            for k_, lb in new:                                 # label vs what the simulated user meant at that step
+                st['lab_n'] += 1
+                st['lab_ok'] += lab_want.get(k_) == lb
+            if labels_on and new:
+                runs = []
+                for k_, lb in sorted(new):
+                    w_ = lab_w.get(k_)
+                    if w_ is None or lb not in LABEL_CLASSES:
+                        continue
+                    if runs and runs[-1][2] == lb and w_ == runs[-1][1] + 1:
+                        runs[-1][1] = w_
+                    elif not (runs and runs[-1][2] == lb and w_ == runs[-1][1]):
+                        runs.append([w_, w_, lb])
+                for w0, w1, lb in runs:
+                    r = board.label(w0, w1, CLS[lb])
+                    st['ranges'] += 1
+                    st['added'] += max(r or 0, 0)
+                    if r == -1:
+                        st['ev_expired'] += 1
         if ('邊緣' in ma.msg or '太靠近' in ma.msg) and ma.armed is False:
             ma.msg = ''
             ma.armed = True
@@ -396,22 +480,26 @@ def trial(board, player, rng, labels_on, st, prng=None):
     return False, MS.T_MAX * M.DT, wrong_lock
 
 
-def session(lib, d, seed, n, labels_on):
+def session(lib, d, seed, n, labels_on, d_cal=None):
     rng = np.random.default_rng(seed)
     prng = np.random.default_rng(seed + 100000)
-    board = Board(lib, d)
+    board = Board(lib, d_cal if d_cal is not None else d)
     board.est, board.last_w, board.last_step, board.step = 'rest', None, 0, 0
+    csm = CM.ConfStateMachine() if LABELER_MODE == 'conf_sm' else None
     P = pools(d)
     rows = []
     for half in (0, 1):
         player = Player(d, P[half], rng)
         for i in range(n // 2):
-            st = dict(dir_steps=0, dir_wrong=0, ranges=0, added=0, lab_n=0, lab_ok=0, grip_ok=0, grip_refused=0,
+            st = dict(dir_steps=0, dir_wrong=0, ranges=0, added=0, ev_expired=0, lab_n=0, lab_ok=0, grip_ok=0, grip_refused=0,
                       prior_right=0, prior_n=0, wl_pick=0, wl_place=0, wl_full=0, wrong_s=0.0, conf_scale=0.0, conf_n=0)
             CUR.update(half=half, trial=i, seed=seed)
-            ok, tm, wl = trial(board, player, rng, labels_on, st, prng)
+            ok, tm, wl = trial(board, player, rng, labels_on, st, prng, csm=csm)
             rows.append(dict(half=half, ok=ok, time=tm, wrong_locks=wl, **st))
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    if csm is not None:
+        df.attrs['csm_diag'] = csm.diagnostics()
+    return df
 
 
 def main():
@@ -426,12 +514,14 @@ def main():
     ap.add_argument('--ux-v2', action='store_true', help='Enable UX v2 (auto_spot, smart_cruise, carry_assist, smart_confirm)')
     ap.add_argument('--ux-v3', action='store_true', help='Enable UX v3 (smooth AI mode switching: predictive glide-in, auto-retract, velocity slew)')
     ap.add_argument('--dual-rate', action='store_true', help='Enable dual-rate C2 (conflict-driven LLM prior override + uncertainty-aware blending)')
-    ap.add_argument('--fw', default='s7', choices=['s7', 's7_4ch_r20', 's7_4ch_r4'])
+    ap.add_argument('--fw', default='s7', choices=['s7', 's7_4ch_r20', 's7_4ch_r4', 's7_4ch_r21_k9'])
+    ap.add_argument('--labeler', default='legacy', choices=['legacy', 'conf_sm'])
+    ap.add_argument('--cal-day', default=None, help='Optional Day-1 enrollment recording for cross-day / re-donning test')
     ap.add_argument('--grip-cmds', action='store_true')
     ap.add_argument('--prior', type=float, default=None)
     ap.add_argument('--prior-mass', type=float, default=0.8)
     ap.add_argument('--labels', default='both', choices=['both', 'off', 'on'])
-    ap.add_argument('--scene', default='3obj', choices=['3obj', 'crowded'])
+    ap.add_argument('--scene', default='3obj', choices=['3obj', 'crowded', 'crowded12'])
     ap.add_argument('--lock-dwell', default='none', choices=['none', 'context', 'place', 'all'])
     ap.add_argument('--lock-rule', default='none', choices=['none', 'room', 'intent'])
     ap.add_argument('--level', type=float, default=0.6, help='35.99: steering assist level, 0 = off')
@@ -442,11 +532,13 @@ def main():
     a = ap.parse_args()
     global LOCK_DWELL
     LOCK_DWELL = a.lock_dwell
-    global LOCK_RULE, UX_V2, UX_V3, DUAL_RATE
+    global LOCK_RULE, UX_V2, UX_V3, DUAL_RATE, LABELER_MODE, FW_NAME
     LOCK_RULE = a.lock_rule
     UX_V2 = a.ux_v2
     UX_V3 = a.ux_v3 or a.dual_rate
     DUAL_RATE = a.dual_rate
+    LABELER_MODE = a.labeler
+    FW_NAME = a.fw
     global LEVEL
     LEVEL = a.level
     global DUMP, CONF
@@ -459,12 +551,16 @@ def main():
     FAST = tuple(int(v) for v in a.fast.split(','))
     if a.scene == 'crowded':
         MS.OBJ, MS.SHELVES = CROWD_OBJ.copy(), CROWD_SHELVES.copy()
+    elif a.scene == 'crowded12':
+        MS.OBJ, MS.SHELVES = SC.load('crowded12')
     global GRIP_CMDS, PRIOR, PRIOR_MASS
     GRIP_CMDS, PRIOR, PRIOR_MASS = a.grip_cmds, a.prior, a.prior_mass
     global LABEL_CLASSES
     if a.label_classes == 'dirs':
         LABEL_CLASSES = ('up', 'down', 'left', 'right')
+    os.makedirs(a.out, exist_ok=True)
     lib = build9(a.fw)
+    d_cal = load(a.dir, a.cal_day) if a.cal_day else None
     lines = []
 
     def p(s=''):
@@ -481,9 +577,15 @@ def main():
         d = load(a.dir, name)
         CUR['donning'] = name
         for on in {'both': (False, True), 'off': (False,), 'on': (True,)}[a.labels]:
-            res = pd.concat([session(lib, d, 100 + s, a.trials, on).assign(session=s) for s in range(a.sessions)])
+            sess_dfs = [session(lib, d, 100 + s, a.trials, on, d_cal=d_cal).assign(session=s) for s in range(a.sessions)]
+            res = pd.concat(sess_dfs)
             res['labels'], res['donning'] = on, name
             allres.append(res)
+            if LABELER_MODE == 'conf_sm' and on and sess_dfs and 'csm_diag' in sess_dfs[0].attrs:
+                p(f'  [conf_sm s0 diag] {sess_dfs[0].attrs["csm_diag"]}')
+            ev_exp_tot = int(res['ev_expired'].sum())
+            if on and ev_exp_tot > 0:
+                p(f'  [WARNING] MCU RTL_EV_RANGE=-1 expired count = {ev_exp_tot}')
             for h in (0, 1):
                 r = res[res.half == h]
                 tm = r[r.ok].time

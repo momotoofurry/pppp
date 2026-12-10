@@ -76,6 +76,8 @@ import manual as MAN
 import smoother as SM
 import natural_start as NS
 import labeler as LB  # noqa: E402
+import conf_sm as CM  # noqa: E402
+import profile_guard as PG  # noqa: E402
 import scenes as SC  # noqa: E402
 import grip_check as GC  # noqa: E402
 import grasp_pose as GP  # noqa: E402
@@ -379,21 +381,31 @@ def guard(v, x, dt):
     return v, bool(hit.any())
 
 
-def boardreader(listen, grip, events_path, deadman):
+def boardreader(listen, grip, events_path, deadman, conf_sm=None, forbid_prior_imu=False):
     # 35.93: heartbeat age / deadman / window estimate on time.monotonic() (a wall-clock step must not fire them)
-    """(report 35.82) the board's commands over TCP from udp_tcp_relay.py: lines '<relay_ms>,<bridge_ms>,command,
-    <window>,<t_us>,<gesture>,<command>,...'. Returns poll() like keyreader: the latched command ('up' .. 'rest'), or
-    'toggle' / 'home' once (--grip toggle-home)."""
+    """(report 35.82 + R21) the board's commands over TCP from udp_tcp_relay.py: lines '<relay_ms>,<bridge_ms>,command,
+    <window>,<t_us>,<gesture>,<command>,...'. Feeds PK_PRED, PK_COMMAND, and RTL_EV_RANGE / RTL_EV_TASK_US into
+    conf_sm when provided. Returns poll() like keyreader."""
     host, port = listen.rsplit(':', 1)
     srv = socket.socket()
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind((host, int(port)))
     srv.listen(1)
     state = {'cmd': 'rest', 'n': 0, 'conn': False, 'w': None, 't': None, 'sock': None, 'alive': None, 'hb': False,
-             'pw': None, 'dead': 0}
-    lock = threading.Lock()
+             'pw': None, 'dead': 0, 'last_task_us': None, 'forbid_hits': 0}
+    lock = threading.RLock()
     ev = open(events_path, 'w', encoding='utf-8')
     ev.write('recv_unix_ms,relay_unix_ms,bridge_unix_ms,window,command,gesture,applied\n')
+    G9_MAP = {'WristExt': 0, 'WristFlex': 1, 'RadialDev': 2, 'UlnarDev': 3,
+              'Point': 4, 'ThumbUp': 5, 'HandOpen': 6, 'Fist': 7, 'Rest': 8}
+
+    def _parse_cls(tok):
+        if tok in G9_MAP:
+            return G9_MAP[tok]
+        try:
+            return int(tok)
+        except ValueError:
+            return CM.REST_CLASS
 
     def serve():
         while True:
@@ -406,6 +418,11 @@ def boardreader(listen, grip, events_path, deadman):
                 for line in c.makefile('r', encoding='ascii', errors='replace'):
                     f = line.strip().split(',')
                     if len(f) >= 5 and f[1] == 'prior' and f[2] in ('obj', 'shelf'):   # 35.86: goal prior (speech / LLM)
+                        if forbid_prior_imu:
+                            with lock:
+                                state['forbid_hits'] += 1
+                            print('  !! [t1_r21] ignored forbidden prior datagram', flush=True)
+                            continue
                         try:
                             pv = np.array([float(v) for v in f[3:]])
                         except ValueError:
@@ -418,6 +435,10 @@ def boardreader(listen, grip, events_path, deadman):
                             print(f'  prior {f[2]}: {np.round(pv / pv.sum(), 2).tolist()}', flush=True)
                         continue
                     if len(f) >= 4 and f[1] == 'imu':                 # forearm IMU stream: <ts>,imu,<pitch_deg>,<yaw_deg>
+                        if forbid_prior_imu:
+                            with lock:
+                                state['forbid_hits'] += 1
+                            continue
                         try:
                             pitch_d, yaw_d = float(f[2]), float(f[3])
                         except ValueError:
@@ -425,15 +446,48 @@ def boardreader(listen, grip, events_path, deadman):
                         with lock:
                             state['imu'] = (pitch_d, yaw_d)
                         continue
-                    if len(f) >= 4 and f[2] == 'pred':              # 35.85 heartbeat: one per board window
+                    if len(f) >= 4 and f[2] == 'pred':              # 35.85 heartbeat + R21 PK_PRED feed for conf_sm
+                        try:
+                            pw = int(f[3])
+                        except ValueError:
+                            continue
                         with lock:
-                            state['alive'], state['hb'], state['pw'] = time.monotonic(), True, int(f[3])
+                            state['alive'], state['hb'], state['pw'] = time.monotonic(), True, pw
+                            if conf_sm is not None:
+                                p_cls = _parse_cls(f[5]) if len(f) > 5 else CM.REST_CLASS
+                                p_acc = int(f[7]) if len(f) > 7 and f[7] != '' else 1
+                                p_gt = int(f[9]) if len(f) > 9 and f[9] != '' else 0
+                                try:
+                                    p_mg = int(round(float(f[8]) * 100.0)) if len(f) > 8 and f[8] != '' else 0
+                                except ValueError:
+                                    p_mg = 0
+                                conf_sm.on_pred(pw, p_cls, p_acc, p_gt, p_mg)
                         continue
-                    if len(f) >= 10 and f[2] == 'status' and 'packets lost' in line:
-                        with lock:
-                            state['cmd'] = 'rest'                    # 35.85: the board reset its latch
-                        ev.write(f'{time.time() * 1000:.1f},{f[0]},{f[1]},,status,packets lost,rest\n')
-                        print('  board: packets lost -> stop', flush=True)
+                    if len(f) >= 10 and f[2] == 'status':
+                        ev_txt = f[10].lower() if len(f) > 10 else ''
+                        val_txt = f[11] if len(f) > 11 else ''
+                        if 'packets lost' in line.lower():
+                            with lock:
+                                state['cmd'] = 'rest'                    # 35.85: the board reset its latch
+                                if conf_sm is not None:
+                                    conf_sm.on_hazard(state['pw'] or state['w'], 'packets_lost')
+                            ev.write(f'{time.time() * 1000:.1f},{f[0]},{f[1]},,status,packets lost,rest\n')
+                            print('  board: packets lost -> stop', flush=True)
+                        elif conf_sm is not None and ('task_us' in ev_txt or 'task update' in ev_txt or ev_txt == '19'):
+                            try:
+                                with lock:
+                                    state['last_task_us'] = int(val_txt)
+                            except ValueError:
+                                pass
+                        elif conf_sm is not None and ('range' in ev_txt or ev_txt == '21'):
+                            try:
+                                added = int(val_txt)
+                                with lock:
+                                    conf_sm.on_mcu_range_ack(added, w_ack=state['pw'] or state['w'],
+                                                             task_us=state['last_task_us'])
+                                    state['last_task_us'] = None
+                            except ValueError:
+                                pass
                         continue
                     if len(f) < 7 or f[2] != 'command':
                         continue
@@ -462,6 +516,9 @@ def boardreader(listen, grip, events_path, deadman):
                         state['n'] += 1
                         state['w'], state['t'] = int(f[3]), time.monotonic()
                         state['alive'] = time.monotonic()
+                        if conf_sm is not None:
+                            c_cls = _parse_cls(ges) if ges else CM.CMD_TO_CLS.get(applied, CM.REST_CLASS)
+                            conf_sm.on_command(int(f[3]), applied, c_cls)
                     ev.write(f'{time.time() * 1000:.1f},{f[0]},{f[1]},{f[3]},{cmd},{ges},{applied}\n')
                     ev.flush()
                     print(f'\r  board: {cmd:10s} -> {applied}', flush=True)
@@ -485,6 +542,8 @@ def boardreader(listen, grip, events_path, deadman):
             if state['hb'] and state['cmd'] != 'rest' and time.monotonic() - (state['alive'] or 0) > deadman:
                 state['cmd'] = 'rest'
                 state['dead'] += 1
+                if conf_sm is not None:
+                    conf_sm.on_hazard(state['pw'] or state['w'], 'deadman')
                 ev.write(f'{time.time() * 1000:.1f},,,,deadman,,rest\n')
                 ev.flush()
                 print(f'  board: no heartbeat for {deadman:.1f} s -> stop', flush=True)
@@ -518,6 +577,8 @@ def boardreader(listen, grip, events_path, deadman):
             return state.get('imu', None)
     poll.window_now, poll.send, poll.take_prior, poll.imu = window_now, send, take_prior, get_imu
     poll.deadman_count = lambda: state['dead']
+    poll.forbid_hits = lambda: state['forbid_hits']
+    poll.lock = lock
     return poll, ev.close
 
 
@@ -534,9 +595,18 @@ def main():
     ap.add_argument('--lock-rule', default='intent', choices=['none', 'room', 'intent'],
                     help='modes: shelf locking while carrying (35.89): intent = a shelf the carry motion does not point '
                          'at, or one with no free spot, needs a 1 s stop / is refused; none = stop locks (before 35.89)')
-    ap.add_argument('--label-classes', choices=['dirs', 'all'], default='dirs',
-                    help='board: which hindsight labels go to the board; dirs (default, 35.85: the Rest labels made the '
-                         'closed-loop sim worse on donning 1) or all')
+    ap.add_argument('--label-classes', choices=['dirs', 'all', 'active'], default='active',
+                    help='board: active (R21 default: 6 active S7 classes {0,1,2,3,6,7}, never Rest), dirs, or all')
+    ap.add_argument('--labeler', choices=['conf_sm', 'legacy'], default='conf_sm',
+                    help='board: conf_sm (R21 segment+milestone state machine) or legacy (agree2 labeler.py)')
+    ap.add_argument('--profile', choices=['none', 't1_r21', 'dual_rate_imu'], default='none',
+                    help='Hard-isolated study profile: t1_r21 enforces frozen PREREG_R21 YAML + ROS graph audit')
+    ap.add_argument('--profile-yaml', default=None, help='Optional override path for t1_r21 YAML')
+    ap.add_argument('--allow-dirty', action='store_true',
+                    help='Allow dirty git working tree under --profile t1_r21 (rehearsal only, logged in manifest)')
+    ap.add_argument('--no-grip-check', action='store_true',
+                    help='Rehearsal-only override to disable --grip-check on mock hardware without physical objects')
+    ap.add_argument('--manifest', default=None, help='Path to write JSON session manifest & PREREG_R21 diagnostics')
     ap.add_argument('--target', type=int, default=0)
     ap.add_argument('--error', type=float, default=0.12)
     ap.add_argument('--seed', type=int, default=1)
@@ -584,9 +654,27 @@ def main():
     ap.add_argument('--task-events', default=None,
                     help='35.101: grasp / put-down / lock / reset events for the trial logger')
     a = ap.parse_args()
+    prof_cfg, prof_sha, prof_path, git_info = None, None, None, None
+    if a.profile == 't1_r21':
+        prof_cfg, prof_sha, prof_path = PG.load_profile_yaml(a.profile_yaml)
+        git_info = PG.enforce_t1_profile(a, prof_cfg, allow_dirty=a.allow_dirty)
+        if a.no_grip_check:
+            if not a.allow_dirty:
+                raise RuntimeError('--no-grip-check requires --allow-dirty (mock-hardware rehearsal only)')
+            a.grip_check = False
+        print(f'[profile t1_r21] locked YAML sha256={prof_sha[:12]}... git={git_info.get("commit", "?")[:8]} '
+              f'dirty={git_info.get("dirty")} scene={a.scene} grip_check={a.grip_check}', flush=True)
     OBJECTS, SHELVES = SC.load(a.scene)
     rclpy.init()
     n = Demo()
+    ros_audit_start = None
+    ros_audit_last = None
+    ros_audit_count = 0
+    if a.profile == 't1_r21':
+        ros_audit_start = PG.audit_ros_graph(n, prof_cfg, phase='start')
+        ros_audit_last = ros_audit_start
+        ros_audit_count = 1
+        print(f'[profile t1_r21] ROS 2 start audit PASS (nodes={ros_audit_start["node_count"]})', flush=True)
     n.grip_open_pos = a.grip_open_pos
     if a.mode == 'scene':
         print('publishing the scene on /assist_scene (Ctrl-C to stop)')
@@ -683,8 +771,15 @@ def main():
                       zone=(a.zone if a.zone > 0 else None))
     rng = np.random.default_rng(a.seed)
     dec = S.Decoder(S.SET5, a.error, rng)
+    csm = None
+    if a.mode == 'board' and a.labeler == 'conf_sm':
+        csm_kw = {}
+        if prof_cfg and isinstance(prof_cfg.get('conf_sm'), dict):
+            csm_kw = {k: v for k, v in prof_cfg['conf_sm'].items() if hasattr(CM.ConfConfig, k)}
+        csm = CM.ConfStateMachine(CM.ConfConfig(**csm_kw))
     poll, restore = keyreader() if a.mode == 'keys' else \
-        boardreader(a.listen, a.grip, a.events, a.deadman) if a.mode == 'board' else (None, None)
+        boardreader(a.listen, a.grip, a.events, a.deadman, conf_sm=csm,
+                    forbid_prior_imu=(a.profile == 't1_r21')) if a.mode == 'board' else (None, None)
     if a.limit is None:
         a.limit = 300.0 if live else 60.0
     if live:
@@ -706,14 +801,16 @@ def main():
     hist = [X0.copy()] * (S.REACT + 1)
     held, gripped = 'rest', False
     log = open(a.log, 'w', encoding='utf-8')
-    lab = LB.Labeler(sa) if isinstance(sa, M.ModeAssist) else None
+    lab = LB.Labeler(sa) if (isinstance(sa, M.ModeAssist) and csm is None) else None
     labf = None
-    if lab is not None and a.labels:
+    if (lab is not None or csm is not None) and a.labels:
         labf = open(a.labels, 'w', encoding='utf-8')
         labf.write('step,t,label,x,y,z\n')
     lab_x = {}
     lab_w = {}                                          # 35.83: labeler step -> board window
-    CLS9 = {'up': 0, 'down': 1, 'left': 2, 'right': 3, 'rest': 8}
+    CLS9 = {'up': 0, 'down': 1, 'left': 2, 'right': 3, 'grip_open': 6, 'grip_close': 7, 'rest': 8}
+    pending_pick_check = False
+    prev_m, prev_phase = 1, 'free'
     n_ranges = 0
     n_guard = 0
     n_track, track_n, track_hold, e_max = 0, 0, False, 0.0      # 35.92 tracking check
@@ -745,6 +842,9 @@ def main():
     try:
         for k in range(int(a.limit / A.DT)):
             tk = time.monotonic()
+            if a.profile == 't1_r21' and k > 0 and (k % 50 == 0):
+                ros_audit_last = PG.audit_ros_graph(n, prof_cfg, phase=f'step_{k}')
+                ros_audit_count += 1
             x = kin.fk(q)[:3, 3]
             msg = None
             if tsock is not None:                       # 35.101: the trial logger asks for a new trial
@@ -773,6 +873,11 @@ def main():
                     sa = make_sa()
                     if lab is not None:
                         lab = LB.Labeler(sa)
+                    if csm is not None:
+                        with poll.lock:
+                            csm.reset_trial()
+                    pending_pick_check = False
+                    prev_m, prev_phase = 1, 'free'
                     lab_x.clear()
                     lab_w.clear()
                     hist = [kin.fk(q)[:3, 3]] * (S.REACT + 1)
@@ -844,13 +949,55 @@ def main():
                     if cmd == 'down':
                         cmd = 'abort'
             v = sa.step(cmd if cmd != 'rest' else None, x, u_vec=u_vec) if isinstance(sa, M.ModeAssist) else sa.step(cmd if cmd != 'rest' else None, x)
+            if csm is not None and isinstance(sa, M.ModeAssist):
+                with poll.lock:
+                    if sa.m == 2 and sa.phase == 'out':
+                        csm.set_phase('retract')
+                    elif sa.held is None:
+                        csm.set_phase('approach')
+                    else:
+                        csm.set_phase('carry')
+                    if cmd == 'abort':
+                        csm.on_hazard(poll.window_now(), 'abort')
             h1 = getattr(sa, 'held', None)
+            def _dispatch_csm(milestone, is_undo=False):
+                nonlocal n_ranges
+                if csm is None or a.mode != 'board':
+                    return
+                with poll.lock:
+                    emitted = csm.on_milestone(milestone, w_now=poll.window_now(), is_undo=is_undo)
+                if not a.send_labels or not emitted:
+                    return
+                for rc in emitted:
+                    if poll.send(f'range,{rc.first_w},{rc.last_w},{rc.cls}'):
+                        n_ranges += 1
+                    if labf:
+                        labf.write(f'{rc.seg_id},{k * A.DT:.1f},{CM.CLS_TO_CMD.get(rc.cls, rc.cls)},'
+                                   f'{x[0]:.4f},{x[1]:.4f},{x[2]:.4f}\n')
+                if labf:
+                    labf.flush()
+                print(f'  [Conf→板子:{milestone}] {len(emitted)} 段：'
+                      + '、'.join(f'{CM.CLS_TO_CMD.get(rc.cls, rc.cls)} {rc.n_clean_est}w(age {rc.age_win * 0.1:.1f}s)'
+                                  for rc in emitted), flush=True)
             if h0 is None and h1 is not None:
                 tevent(k, 'grasp', h1)
                 grasp_from = (h1, obj_before[h1].copy())        # 35.107: where it stood, for an undo
+                if csm is not None:
+                    if a.grip_check:
+                        pending_pick_check = True
+                    else:
+                        _dispatch_csm('pick_confirmed')
             if h0 is not None and h1 is None:            # 35.101: put down: on which shelf it stands now
                 p_ = sa.obj[h0]
                 tevent(k, 'putdown', h0, SC.shelf_of(p_, sa.shelves), f'{p_[0]:.3f} {p_[1]:.3f} {p_[2]:.3f}')
+                if csm is not None:
+                    is_undo = (grasp_from is not None and grasp_from[0] == h0
+                               and float(np.linalg.norm(p_ - grasp_from[1])) < 0.03)
+                    _dispatch_csm('place_confirmed', is_undo=is_undo)
+            if csm is not None and isinstance(sa, M.ModeAssist):
+                if prev_m == 2 and prev_phase == 'out' and sa.m == 1:
+                    _dispatch_csm('retract_confirmed')
+                prev_m, prev_phase = sa.m, sa.phase
             if a.mode == 'board' and isinstance(sa, M.ModeAssist):
                 if held0 is None and sa.held is not None:
                     sa.base.prior = None                    # 35.86: the object prior is used up at the grasp
@@ -909,12 +1056,19 @@ def main():
                     sa.held = None
                     n.gripper(0.0)
                     gripped = False
+                    pending_pick_check = False
                     if lab is not None:                         # nothing from the failed attempt is labelled
                         lab = LB.Labeler(sa)
                         lab_x.clear()
                         lab_w.clear()
+                    if csm is not None:
+                        with poll.lock:
+                            csm.on_hazard(poll.window_now(), 'empty_grasp')
                     tevent(k, 'grip_empty', ko, '', '' if g_pos is None else f'{g_pos:.3f}')
                     print('  !! 空抓：夾爪閉合到底，沒有夾到物體。夾爪已打開；用 S 退出後重新對準', flush=True)
+                elif a.grip_check and g_cmd > 0.5 and pending_pick_check:
+                    pending_pick_check = False
+                    _dispatch_csm('pick_confirmed')
             # 35.92: tracking check: the arm must follow the commands (blocked, faulted or stopped by hand -> hold)
             e_tr = float(np.linalg.norm(kin.fk(n.joints())[:3, 3] - kin.fk(q)[:3, 3]))
             e_max = max(e_max, e_tr)
@@ -922,12 +1076,18 @@ def main():
             if track_n >= TRACK_STEPS and not track_hold:
                 track_hold, n_track = True, n_track + 1
                 q = n.joints().copy()                   # resync the command model to where the arm really is
+                if csm is not None:
+                    with poll.lock:
+                        csm.on_hazard(poll.window_now(), 'track_hold')
                 print(f'  !! the arm is {100 * e_tr:.1f} cm from where it was sent: holding; relax to go on', flush=True)
             # Optional joint-effort contact-stop on real arm
             if a.effort_limit > 0.0 and not track_hold and n.max_effort() > a.effort_limit:
                 track_hold, n_track = True, n_track + 1
                 smoother.reset()
                 q = n.joints().copy()
+                if csm is not None:
+                    with poll.lock:
+                        csm.on_hazard(poll.window_now(), 'effort_limit')
                 print(f'  !! 關節力矩達 {n.max_effort():.1f} Nm (上限 {a.effort_limit:.1f})：觸碰保護暫停，放鬆後繼續', flush=True)
             if track_hold:
                 if cmd in ('rest', None):
@@ -1003,6 +1163,44 @@ def main():
         tev.close()
         if labf:
             labf.close()
+        ros_audit_end = None
+        end_audit_err = None
+        if a.profile == 't1_r21':
+            if rclpy.ok():
+                try:
+                    ros_audit_end = PG.audit_ros_graph(n, prof_cfg, phase='end')
+                    ros_audit_count += 1
+                except RuntimeError as e:
+                    end_audit_err = str(e)
+                    print(f'  !! {end_audit_err}', flush=True)
+            else:
+                ros_audit_end = ros_audit_last
+        if a.manifest or a.profile == 't1_r21' or csm is not None:
+            mpath = a.manifest or (os.path.splitext(os.path.abspath(a.log))[0] + '_manifest.json')
+            manifest = {
+                'profile': a.profile,
+                'profile_yaml': prof_path,
+                'profile_sha256': prof_sha,
+                'git': git_info or PG.git_repo_info(),
+                'rehearsal_overrides': {'allow_dirty': bool(a.allow_dirty), 'no_grip_check': bool(a.no_grip_check)},
+                'scene': a.scene,
+                'grip': a.grip,
+                'grip_check': bool(a.grip_check),
+                'send_labels': int(a.send_labels),
+                'labeler': a.labeler,
+                'ros_audit_start': ros_audit_start,
+                'ros_audit_end': ros_audit_end,
+                'ros_audit_count': ros_audit_count,
+                'ros_audit_end_error': end_audit_err,
+                'forbid_datagram_hits': poll.forbid_hits() if a.mode == 'board' else 0,
+                'deadman_stops': poll.deadman_count() if a.mode == 'board' else 0,
+                'range_labels_sent': n_ranges,
+                'conf_sm_diagnostics': csm.diagnostics() if csm is not None else None,
+            }
+            PG.write_manifest(mpath, manifest)
+            print(f'manifest written: {mpath}', flush=True)
+        if end_audit_err:
+            raise RuntimeError(end_audit_err)
     t2 = time.monotonic()
     while rclpy.ok() and time.monotonic() - t2 < 1.0:
         rclpy.spin_once(n, timeout_sec=0.05)
