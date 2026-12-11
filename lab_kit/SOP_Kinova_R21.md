@@ -36,7 +36,17 @@
    python3 src/pc/sim/assist_ros.py start --start-rate 10
    ```
    > 通過條件：無關節繞遠路、`measured tool < 10 mm`、`largest joint diff < 5 deg`。
-3. **擺放 `crowded12` 實物**：3 下層架子各放 2 瓶（6 cm 霧面圓柱、中心距 12 cm、淨距 6 cm），3 上層空架。用 `assist_ros.py keys` 確認夾爪對準各瓶誤差 `< 1 cm`，且做 1 次完整拿放不碰鄰瓶。
+3. **桌面小物擺放與「開機深度視覺自動定位」**（不需架子；隨意 6 個寬 `2.5–6.5 cm`、高 `6–14 cm` 能站穩之小物，**等距 12 cm 平放桌面**，右側留 2 個紙膠帶放置框；範本見 [tabletop_scene.json](tabletop_scene.json)）：
+   - **首次建立實驗室場景檔**（手臂在起點看桌面，掃描 8 幀原始點雲取中位數後**自動關閉相機節點**；已存在檔案時會拒絕覆蓋防誤寫，須加 `--force` 才覆蓋）：
+     ```bash
+     python3 src/pc/sim/vision_depth_cluster_ros.py --expected 6 --shelves-from lab_kit/tabletop_scene.json --snapshot-scene lab_kit/lab_scene.json
+     ```
+     > 正式多受試者收案前，將產出的 `lab_kit/lab_scene.json` 與印出的 `sha256` 鎖進 `t1_r21.yaml`（`scene` 與 `scene_sha256`），確保視覺校驗與機械臂載入**位元一致的同一份檔案**。
+   - **每次受試者開跑前快速校驗**（**不須手填 `--expected`**，自動讀取檔案內物體數；拒絕缺物或額外雜物；誤差皆 `< 20 mm` 回傳 `0`，否則回傳 `2` 提示人工移正且**絕不改寫 `lab_scene.json`**；PASS/FAIL/TIMEOUT 皆自動寫入報告並關閉相機節點）：
+     ```bash
+     python3 src/pc/sim/vision_depth_cluster_ros.py --verify-scene lab_kit/lab_scene.json --tol-mm 20 --report-json <ID>_precheck.json
+     ```
+   - **人工雙重目視確認**（2 秒）：確認 6 個小物的編號位置未互換（深度分群不辨識顏色），且右側 2 個紙膠帶放置框無移位；首次佈置完用 `assist_ros.py keys` 確認夾爪對準各小物並實際拿放 1 次不碰鄰物。
 
 ---
 

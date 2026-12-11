@@ -130,6 +130,14 @@ def enforce_t1_profile(args, cfg: Dict[str, Any], allow_dirty: bool = False, rep
 
     # Lock frozen parameters from YAML (overrides CLI defaults cleanly)
     args.scene = str(cfg.get('scene', 'crowded12'))
+    want_scene_sha = str(cfg.get('scene_sha256', '') or '').strip().lower()
+    if want_scene_sha:
+        sp = args.scene if os.path.isabs(args.scene) else os.path.join(repo_dir, args.scene)
+        if not os.path.exists(sp):
+            raise RuntimeError(f'PREREG_R21 scene_sha256 configured, but scene file not found: {sp}')
+        got_sha = hashlib.sha256(open(sp, 'rb').read()).hexdigest().lower()
+        if got_sha != want_scene_sha:
+            raise RuntimeError(f'PREREG_R21 scene SHA-256 mismatch for {sp}: got {got_sha}, expected {want_scene_sha}')
     args.lock_rule = str(cfg.get('lock_rule', 'intent'))
     args.level = float(cfg.get('level', 0.6))
     args.grip = str(cfg.get('grip', 'gripper'))
