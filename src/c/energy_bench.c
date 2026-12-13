@@ -28,7 +28,14 @@
 
 #include "features.h"
 #include "ldacal.h"
+#ifndef RTL_CB_LE
+#define RTL_CB_LE 0
+#endif
+#if RTL_CB_LE
+#include "cb_le.h"
+#else
 #include "leaf_rows.h"
+#endif
 #include "main.h"
 #include "stm32h7xx_hal.h"
 
@@ -45,6 +52,14 @@ static int16_t s_q[FE_DIM];
 static float s_prior[LD_CLASSES], s_qq[LD_CLASSES];
 static volatile uint32_t s_sink;
 static int s_cmd;
+#if RTL_CB_LE
+static cble_state_t s_cble;
+static int16_t s_upd_rows[10][LD_DIM];
+static float s_upd_cov4[CBLE_BANDS][10];
+static float s_upd_mu[40];
+static float s_upd_var[40];
+static float s_upd_disp[3];
+#endif
 
 static float noise(void)
 {
@@ -54,6 +69,36 @@ static float noise(void)
 
 static void samples(int n)
 {
+#if RTL_CB_LE
+    const cble_active_t *snap = cble_acquire_active(&s_cble);
+    for (int i = 0; i < n; i++) {
+        for (int c = 0; c < FE_CH; c++)
+            s_x[c] = noise();
+        if (fe_push_w(s_x, snap->ref_inv_sqrt[0], s_feat)) {
+            float cov4[CBLE_BANDS][10];
+            float scores[LD_CLASSES];
+            fe_last_cov4(cov4);
+            for (int b = 1; b < CBLE_BANDS; b++) {
+                float ts[10];
+                cble_tangent(cov4[b], snap->ref_inv_sqrt[b], ts);
+                const float inv_d = snap->inv_disp[b - 1];
+                for (int k = 0; k < 10; k++)
+                    s_feat[40 + (b - 1) * 10 + k] = ts[k] * inv_d;
+            }
+            for (int j = 0; j < 40; j++)
+                s_feat[j] = (s_feat[j] - snap->mu[j]) * snap->inv_sd[j];
+            for (int j = 0; j < LD_DIM; j++) {
+                float v = s_feat[j] * LD_Q;
+                if (v > 32767.0f)
+                    v = 32767.0f;
+                else if (v < -32768.0f)
+                    v = -32768.0f;
+                s_q[j] = (int16_t)v;
+            }
+            s_sink += (uint32_t)ld_scores(s_q, scores);
+        }
+    }
+#else
     for (int i = 0; i < n; i++) {
         for (int c = 0; c < FE_CH; c++)
             s_x[c] = noise();
@@ -62,6 +107,7 @@ static void samples(int n)
             s_sink += (uint32_t)ld_predict(s_q);
         }
     }
+#endif
 }
 
 static void window(void)
@@ -71,6 +117,22 @@ static void window(void)
 
 static void update(void)
 {
+#if RTL_CB_LE
+    const int cls = s_cmd % LD_CLASSES;
+    s_cmd++;
+    cble_update_proto(&s_cble, cls, s_upd_cov4, s_upd_mu, s_upd_var, s_upd_disp);
+    for (int c = 0; c < LD_CLASSES; c++)
+        s_prior[c] = 0.01f;
+    s_prior[cls] = 0.85f;
+    s_prior[(cls + 1) % LD_CLASSES] = 0.05f;
+    s_prior[(cls + 2) % LD_CLASSES] = 0.05f;
+    s_prior[LD_CLASSES - 1] = 0.05f;
+    s_sink += (uint32_t)ld_soft_q(s_upd_rows[0], 10, s_prior, 0.3f, s_qq);
+    ld_decay(0.97f);
+    for (int r = 0; r < 10; r++)
+        ld_add_soft(s_upd_rows[r], s_qq);
+    s_sink += (uint32_t)ld_fit();
+#else
     const int k = (s_cmd * 10) % (LR_NU - 10 + 1);
     const int e = lr_use_y[k];
     s_cmd++;
@@ -85,6 +147,7 @@ static void update(void)
     for (int r = 0; r < 10; r++)
         ld_add_soft(lr_use[k + r], s_qq);
     s_sink += (uint32_t)ld_fit();
+#endif
 }
 
 static void fit(void)
@@ -191,11 +254,46 @@ void bench_run(uint32_t cpu_hz)
     for (int i = 0; i < FE_DIM; i++)
         s_mu[i] = 0.0f, s_isd[i] = 1.0f;
     ld_reset();
+#if RTL_CB_LE
+    cble_init(&s_cble, LD_CLASSES);
+    for (int b = 0; b < CBLE_BANDS; b++) {
+        float sc = 1.0f + 0.25f * (float)b;
+        float cc = 0.15f * sc;
+        float m[10] = {sc, cc, 0.5f * cc, 0.25f * cc, 1.1f * sc, cc, 0.5f * cc, 0.9f * sc, cc, 1.05f * sc};
+        memcpy(s_upd_cov4[b], m, sizeof m);
+    }
+    for (int j = 0; j < 40; j++) {
+        s_upd_mu[j] = 0.0f;
+        s_upd_var[j] = 1.0f;
+    }
+    for (int b = 0; b < 3; b++)
+        s_upd_disp[b] = 1.0f;
+    for (int c = 0; c < LD_CLASSES; c++) {
+        cble_update_proto(&s_cble, c, s_upd_cov4, s_upd_mu, s_upd_var, s_upd_disp);
+        for (int r = 0; r < 10; r++) {
+            int16_t row[LD_DIM];
+            for (int j = 0; j < LD_DIM; j++) {
+                float v = ((j % LD_CLASSES) == c ? 1.0f : 0.0f) + 0.4f * noise();
+                row[j] = (int16_t)(v * LD_Q);
+            }
+            ld_add(row, c);
+            if (c == 0)
+                memcpy(s_upd_rows[r], row, sizeof row);
+        }
+    }
+    int r = ld_fit();
+    snprintf(s_line, sizeof s_line,
+             "\r\n=== energy states (R21 4ch 70D CB-LE K=%d) ===\r\n%s\r\n"
+             "first fit %d, cble=%u B, ld=%u B, fe=%u B, jacobi_max=%lu, hold %lu ms, upd %lu ms\r\nunit timings:\r\n",
+             LD_CLASSES, bench_platform(), r, cble_state_bytes(), ld_static_bytes(), fe_static_bytes(),
+             (unsigned long)cble_jacobi_max_sweeps_hits(), (unsigned long)HOLD_MS, (unsigned long)UPDATE_EVERY_MS);
+#else
     for (int i = 0; i < LR_NA; i++)
         ld_add(lr_anchor[i], lr_anchor_y[i]);
     int r = ld_fit();
     snprintf(s_line, sizeof s_line, "\r\n=== energy states ===\r\n%s\r\nfirst fit %d, hold %lu ms per state, update every %lu ms "
              "in state 7\r\nunit timings:\r\n", bench_platform(), r, (unsigned long)HOLD_MS, (unsigned long)UPDATE_EVERY_MS);
+#endif
     bench_print(s_line);
     time_unit("fit", fit, 50);
     time_unit("update", update, 50);

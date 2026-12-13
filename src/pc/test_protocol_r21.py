@@ -196,7 +196,38 @@ def test_c_firmware_roundtrip():
     rng_evs = [v for e, v in events if e == PR.RTL_EV_RANGE]
     assert rng_evs == [-1], f'Expected -1 for expired range, got {rng_evs}'
 
-    print(f'[PASS] test_c_firmware_roundtrip (LOCK_W={lock_evs[0]}, valid_added>0, inactive=-4, expired=-1)')
+    # 7) Gate-2/3 Firmware Guard (#if RTL_CB_LE): RTL_LABEL_START from RUN without RTL_FORGET MUST be rejected
+    #    with (RTL_EV_FIT, -4) and preserve RUN mode predictions without corrupting ldacal / cb_le.
+    lib.rtl_mode.restype = ctypes.c_int
+    assert lib.rtl_mode() == 2, f'Expected RTL_MODE_RUN (2), got {lib.rtl_mode()}'
+    probe_frames = make_class_frames(7, 12)
+    preds.clear()
+    send(enc.control(PR.RTL_STREAM_RESET), idle=True)
+    stream(probe_frames)
+    preds_before = [(p['class_id'], p['accepted'], p['margin'], p['gated']) for p in preds]
+    assert len(preds_before) >= 8, f'Expected RUN predictions before guard check, got {len(preds_before)}'
+
+    events.clear()
+    send(enc.control(PR.RTL_LABEL_START, 0), idle=True)
+    assert (PR.RTL_EV_FIT, -4) in events, f'Expected (RTL_EV_FIT, -4) on RUN->LABEL without FORGET, got {events}'
+    assert lib.rtl_mode() == 2, f'Expected mode to remain RTL_MODE_RUN (2), got {lib.rtl_mode()}'
+
+    preds.clear()
+    send(enc.control(PR.RTL_STREAM_RESET), idle=True)
+    stream(probe_frames)
+    preds_after = [(p['class_id'], p['accepted'], p['margin'], p['gated']) for p in preds]
+    assert preds_after == preds_before, 'RUN predictions changed after rejected RTL_LABEL_START!'
+
+    # 8) After explicit RTL_FORGET, RTL_LABEL_START transitions cleanly into LABEL mode and 2-phase re-enrollment passes
+    events.clear()
+    send(enc.forget(), idle=True)
+    assert (PR.RTL_EV_FORGOT, 0) in events
+    assert lib.rtl_mode() == 0, f'Expected RTL_MODE_IDLE (0) after FORGET, got {lib.rtl_mode()}'
+    send(enc.control(PR.RTL_LABEL_START, 0), idle=True)
+    assert lib.rtl_mode() == 1, f'Expected RTL_MODE_LABEL (1) after FORGET+LABEL_START, got {lib.rtl_mode()}'
+    assert (PR.RTL_EV_FIT, -4) not in events
+
+    print(f'[PASS] test_c_firmware_roundtrip (LOCK_W={lock_evs[0]}, valid_added>0, inactive=-4, expired=-1, run_guard=-4)')
 
 
 if __name__ == '__main__':

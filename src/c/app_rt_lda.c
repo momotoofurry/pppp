@@ -9,6 +9,10 @@
 
 #include "board.h"
 #include "rt_lda.h"
+#if RTL_CB_LE
+#include "cb_le.h"
+enum { EV_JACOBI_MAX_HITS = 36 };
+#endif
 
 void app_rt_run(void)
 {
@@ -27,6 +31,9 @@ void app_rt_run(void)
             rtl_status(RTL_EV_DIAG_STACK, (int32_t)board_stack_peak());
             rtl_status(RTL_EV_DIAG_RX_OVF, (int32_t)board_rx_overflow());
             rtl_status(RTL_EV_DIAG_RX_ERR, (int32_t)board_rx_errors());
+#if RTL_CB_LE
+            rtl_status(EV_JACOBI_MAX_HITS, (int32_t)cble_jacobi_max_sweeps_hits());
+#endif
         }
         board_wait();
     }

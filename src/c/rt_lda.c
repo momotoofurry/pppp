@@ -513,6 +513,10 @@ static void on_control(const uint8_t *p, uint16_t len)
         break;
     case RTL_LABEL_START:
 #if RTL_CB_LE
+        if (s_mode == RTL_MODE_RUN) {
+            status(RTL_EV_FIT, -4);
+            break;
+        }
         if (len >= 2 && p[1] < LD_CLASSES && !s_fit_request && !s_lock_w_request &&
             !__atomic_load_n(&s_forget_cble_req, __ATOMIC_ACQUIRE)) {
 #else

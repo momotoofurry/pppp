@@ -1,18 +1,15 @@
 {
-  "_comment": "Flat-tabletop reference scene (no shelves required): 6 everyday small objects (width 2.5-6.5 cm, height ~8-12 cm) with uniform 12 cm center spacing + 2 empty put-down zones on the right (-y). Adjust z to measured tabletop height or auto-generate once via vision_depth_cluster_ros.py --snapshot-scene.",
+  "_comment": "Flat-tabletop symmetric flank scene (no physical shelves): 6 rigid everyday objects (diameter 4.0-6.5 cm, height ~8-12 cm) centered at uniform 11 cm spacing + 2 symmetric left/right tape put-down zones (0 intermediate shelf crossings, 50/50 left/right carry balance). Adjust z to measured tabletop height or auto-generate once via vision_depth_cluster_ros.py --snapshot-scene.",
   "objects": [
-    [0.60,  0.42, 0.05],
-    [0.60,  0.30, 0.05],
-    [0.60,  0.18, 0.05],
-    [0.60,  0.06, 0.05],
-    [0.60, -0.06, 0.05],
-    [0.60, -0.18, 0.05]
+    [0.62,  0.275, 0.05],
+    [0.62,  0.165, 0.05],
+    [0.62,  0.055, 0.05],
+    [0.62, -0.055, 0.05],
+    [0.62, -0.165, 0.05],
+    [0.62, -0.275, 0.05]
   ],
   "shelves": [
-    [0.60,  0.36, 0.00],
-    [0.60,  0.12, 0.00],
-    [0.60, -0.12, 0.00],
-    [0.60, -0.32, 0.00],
-    [0.60, -0.48, 0.00]
+    [0.62,  0.39, 0.00],
+    [0.62, -0.39, 0.00]
   ]
 }

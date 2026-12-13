@@ -156,7 +156,7 @@ class Demo(Node):
             g = GripperCommand.Goal()
             open_pos = getattr(self, 'grip_open_pos', 0.0)
             g.command.position = 0.8 if float(closed) > 0.5 else float(open_pos)
-            g.command.max_effort = 100.0
+            g.command.max_effort = 45.0
             fut = self.grip.send_goal_async(g)
             fut.add_done_callback(lambda f, c=float(closed): self._grip_goal(f, c))
 
@@ -367,9 +367,20 @@ def keyreader():
     return poll, lambda: termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-# 35.85: Cartesian workspace of the tool point (base frame, m): the scene (shelves y +-0.25, tops 0.05-0.30) with margins;
-# below z 0.06 the tool would reach the table, beyond it the shelves' sides / the robot's reach
-WORKSPACE = np.array([[0.45, 0.92], [-0.38, 0.38], [0.06, 0.58]])
+# 35.85 + R21 tabletop: Cartesian workspace of the tool point (base frame, m).
+# y widened to [-0.46, 0.46] for symmetric flank tabletop zones; z_min adapts via sync_workspace_for_shelves()
+# so flat-tabletop put-down lowering (shelf_z + 0.05) is never clamped above guard().
+WORKSPACE = np.array([[0.45, 0.92], [-0.46, 0.46], [0.06, 0.58]])
+WORKSPACE_Z_MIN_DEFAULT = 0.06
+
+
+def sync_workspace_for_shelves(shelves):
+    """Adapt WORKSPACE z_min so tabletop put-down lowering (shelf_z + 0.050) is never clamped by guard()."""
+    if shelves is not None and len(shelves):
+        WORKSPACE[2, 0] = min(WORKSPACE_Z_MIN_DEFAULT, float(np.min(np.asarray(shelves, float)[:, 2])) + 0.030)
+    else:
+        WORKSPACE[2, 0] = WORKSPACE_Z_MIN_DEFAULT
+    return WORKSPACE
 
 
 def guard(v, x, dt):
@@ -665,6 +676,7 @@ def main():
         print(f'[profile t1_r21] locked YAML sha256={prof_sha[:12]}... git={git_info.get("commit", "?")[:8]} '
               f'dirty={git_info.get("dirty")} scene={a.scene} grip_check={a.grip_check}', flush=True)
     OBJECTS, SHELVES = SC.load(a.scene)
+    sync_workspace_for_shelves(SHELVES)
     rclpy.init()
     n = Demo()
     ros_audit_start = None
@@ -810,6 +822,8 @@ def main():
     lab_w = {}                                          # 35.83: labeler step -> board window
     CLS9 = {'up': 0, 'down': 1, 'left': 2, 'right': 3, 'grip_open': 6, 'grip_close': 7, 'rest': 8}
     pending_pick_check = False
+    inter_trial_hold = False
+    placed_in_trial = False
     prev_m, prev_phase = 1, 'free'
     n_ranges = 0
     n_guard = 0
@@ -852,19 +866,45 @@ def main():
                     msg = tsock.recv(256).decode('ascii', 'replace').strip().split(',')
                 except (BlockingIOError, OSError):
                     msg = None
+            if msg and msg[0] == 'hold':
+                inter_trial_hold = True
+                smoother.reset()
+                tevent(k, 'hold_on')
+                print('  >> 題間安全鎖定：暫停 EMG 移動，待下題 reset 解鎖', flush=True)
+                continue
             if msg and msg[0] == 'reset':
                 tid = msg[1] if len(msg) > 1 else ''
                 force = len(msg) > 2 and msg[2] == 'force'
-                if sa.m != 1:
+                if sa.m != 1 and not force:
                     tevent(k, 'reset_refused', tid, '', 'mode2')
-                    print('  >> 新試驗：先用 S 退回前方平面（模式 1）', flush=True)
+                    print('  >> 新試驗：先用 S 退回前方平面（模式 1），或由協助者確認清空後強制退回', flush=True)
                 elif sa.held is not None and not force:
                     tevent(k, 'reset_refused', tid, '', 'holding')
                     print('  >> 新試驗：夾爪還夾著物體，協助者扶住後才能張開', flush=True)
                 else:
                     print(f'  >> 新試驗 {tid}：張開夾爪、回到起點（3 秒）', flush=True)
+                    was_held = sa.held is not None
                     n.gripper(0.0)
                     gripped = False
+                    if sa.m != 1:
+                        if was_held:
+                            t_rel = time.monotonic()
+                            while time.monotonic() - t_rel < 0.5:
+                                rclpy.spin_once(n, timeout_sec=0.02)
+                        x_cur = kin.fk(q)[:3, 3]
+                        dx_out = float(x_cur[0] - sa.x_travel)
+                        if dx_out > 0.005:
+                            n_w = max(1, int(np.ceil(dx_out / (0.04 * A.DT))))
+                            v_w = np.array([-dx_out / (n_w * A.DT), 0.0, 0.0], float)
+                            print(f'  >> 模式 2 安全直線退回 {100 * dx_out:.1f} cm 至安全平面...', flush=True)
+                            for _ in range(n_w):
+                                q_pw = q.copy()
+                                q = kin.ik_step(q, v_w, RD, A.DT, posture=True, q_rest=q_rest)
+                                qd_w = (q - q_pw) / A.DT if a.vel else None
+                                n.send(rebase(q, n.joints()), A.DT * a.seg, qd_w)
+                                tw = time.monotonic()
+                                while time.monotonic() - tw < A.DT:
+                                    rclpy.spin_once(n, timeout_sec=0.01)
                     n.send(rebase(q_rest, n.joints()), 3.0)
                     t2 = time.monotonic()
                     while time.monotonic() - t2 < 3.2:
@@ -877,6 +917,8 @@ def main():
                         with poll.lock:
                             csm.reset_trial()
                     pending_pick_check = False
+                    inter_trial_hold = False
+                    placed_in_trial = False
                     prev_m, prev_phase = 1, 'free'
                     lab_x.clear()
                     lab_w.clear()
@@ -949,20 +991,25 @@ def main():
                     imu_clutch.update(False, 0.0, 0.0)
                     if cmd == 'down':
                         cmd = 'abort'
-            v = sa.step(cmd if cmd != 'rest' else None, x, u_vec=u_vec) if isinstance(sa, M.ModeAssist) else sa.step(cmd if cmd != 'rest' else None, x)
-            if csm is not None and isinstance(sa, M.ModeAssist):
-                with poll.lock:
-                    if low0 is None and sa.lowering is not None:
-                        csm.on_lowering_start(poll.window_now())
-                    if sa.m == 2 and sa.phase == 'out':
-                        csm.set_phase('retract')
-                    elif sa.held is None:
-                        csm.set_phase('approach')
-                    else:
-                        csm.set_phase('carry')
-                    if cmd == 'abort':
-                        csm.on_hazard(poll.window_now(), 'abort')
-            h1 = getattr(sa, 'held', None)
+            if inter_trial_hold:
+                smoother.reset()
+                v = np.zeros(3)
+                h1 = getattr(sa, 'held', None)
+            else:
+                v = sa.step(cmd if cmd != 'rest' else None, x, u_vec=u_vec) if isinstance(sa, M.ModeAssist) else sa.step(cmd if cmd != 'rest' else None, x)
+                if csm is not None and isinstance(sa, M.ModeAssist):
+                    with poll.lock:
+                        if low0 is None and sa.lowering is not None:
+                            csm.on_lowering_start(poll.window_now())
+                        if sa.m == 2 and sa.phase == 'out':
+                            csm.set_phase('retract')
+                        elif sa.held is None:
+                            csm.set_phase('approach')
+                        else:
+                            csm.set_phase('carry')
+                        if cmd == 'abort':
+                            csm.on_hazard(poll.window_now(), 'abort')
+                h1 = getattr(sa, 'held', None)
             def _dispatch_csm(milestone, is_undo=False):
                 nonlocal n_ranges
                 if csm is None or a.mode != 'board':
@@ -997,9 +1044,17 @@ def main():
                     is_undo = (grasp_from is not None and grasp_from[0] == h0
                                and float(np.linalg.norm(p_ - grasp_from[1])) < 0.03)
                     _dispatch_csm('place_confirmed', is_undo=is_undo)
-            if csm is not None and isinstance(sa, M.ModeAssist):
+                placed_in_trial = True
+            if isinstance(sa, M.ModeAssist):
                 if prev_m == 2 and prev_phase == 'out' and sa.m == 1:
-                    _dispatch_csm('retract_confirmed')
+                    if csm is not None:
+                        _dispatch_csm('retract_confirmed')
+                    if placed_in_trial:
+                        tevent(k, 'retract_done')
+                        if tsock is not None:
+                            inter_trial_hold = True
+                            smoother.reset()
+                            print('  >> 已退回安全平面：啟動題間安全鎖定（手臂停機待協助者確認與 reset）', flush=True)
                 prev_m, prev_phase = sa.m, sa.phase
             if a.mode == 'board' and isinstance(sa, M.ModeAssist):
                 if held0 is None and sa.held is not None:

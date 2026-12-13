@@ -91,11 +91,13 @@ class Session:
     """one trial at a time; send(line) talks to assist_ros, events.read() returns its new events, ask(prompt) waits
     for the helper (Enter) and line() polls a typed line during a trial (None when nothing)"""
 
-    def __init__(self, send, events, limit=90.0, auto=False, ask=None, line=None, say=print, clock=time.time):
+    def __init__(self, send, events, limit=90.0, auto=False, ask=None, line=None, say=print, clock=time.time,
+                 retract_wait=None):
         self.send, self.events, self.limit, self.auto = send, events, limit, auto
         self.ask = ask or (lambda p: input(p))
         self.line = line or (lambda: None)
         self.say, self.clock = say, clock
+        self.retract_wait = (15.0 if isinstance(events, Events) else 0.0) if retract_wait is None else float(retract_wait)
         self.pending = []                               # events read together with the reset answer, for the trial
 
     def _read(self):
@@ -105,6 +107,7 @@ class Session:
     def reset(self, tid):
         """-> start time (unix ms) once assist_ros confirmed the reset"""
         force = False
+        mode2_refusals = 0
         while True:
             self.send(f'reset,{tid}' + (',force' if force else ''))
             t0 = self.clock()
@@ -130,11 +133,19 @@ class Session:
                     self.ask('  夾爪還夾著物體：協助者扶住物體後按 Enter，夾爪會張開、手臂回起點 ')
                     force = True
             else:
-                self.say('  手臂在模式 2：請受試者用 S 退回前方平面')
+                mode2_refusals += 1
+                self.say(f'  !! mode2_refusals={mode2_refusals} (auto={self.auto})：手臂在模式 2，請受試者用 S 退回前方平面')
                 if not self.auto:
-                    self.ask('  退出來之後按 Enter ')
+                    if mode2_refusals >= 2:
+                        self.ask('  仍卡在模式 2：請協助者扶住物體並確認桌面清空後按 Enter（先張爪再直線退回） ')
+                        force = True
+                    else:
+                        ans = self.ask('  退出來之後按 Enter（若 S 失效，扶住物體並確認桌面清空後輸入 f 再按 Enter 強制張爪並直線退回）：')
+                        if ans.strip().lower().startswith('f'):
+                            force = True
                 else:
-                    time.sleep(1.0)
+                    force = True
+                    time.sleep(0.2)
 
     def trial(self, tid, practice, obj, shelf, names):
         on, sn = names
@@ -151,7 +162,8 @@ class Session:
                  end_unix_ms='', helper_ok='', note='')
         while True:
             now = self.clock() * 1000
-            for e in self._read():
+            evs = self._read()
+            for idx, e in enumerate(evs):
                 if e['ms'] < start:
                     continue
                 if e['ev'] == 'lock_obj' and e['a'] != str(obj):
@@ -167,6 +179,22 @@ class Session:
                     ps = int(e['b']) if e['b'] != '' else None
                     r.update(outcome=judge(obj, shelf, po, ps), put_obj=po, put_shelf='' if ps is None else ps,
                              time_s=f'{(e["ms"] - start) / 1000:.1f}', end_unix_ms=f'{e["ms"]:.0f}', note=e['detail'])
+                    # Wait for subject to retract to Mode 1 (retract_done -> inter_trial_hold latched) before helper touches table
+                    retracted = any(e2['ms'] >= start and e2['ev'] == 'retract_done' for e2 in evs[idx + 1:])
+                    if self.retract_wait > 0.0 and not retracted:
+                        rem_s = max(0.0, self.limit - (self.clock() * 1000 - start) / 1000.0)
+                        wait_s = min(self.retract_wait, max(rem_s, 5.0))
+                        t_ret = self.clock()
+                        while self.clock() - t_ret < wait_s:
+                            for e2 in self._read():
+                                if e2['ms'] >= start and e2['ev'] == 'retract_done':
+                                    retracted = True
+                                    break
+                            if retracted:
+                                break
+                            time.sleep(0.05)
+                        if not retracted:
+                            self.say(f'  !! 等待 retract_done 逾時 ({wait_s:.1f} s)，繼續後續確認')
                     # 35.101: the software's put-down is not proof (Gazebo rehearsal: an object pushed away, never
                     # grasped, still counted): the helper confirms the object really stands on the target shelf
                     if not self.auto:
@@ -243,7 +271,7 @@ def main():
     r.add_argument('--out', required=True)
     r.add_argument('--port', type=int, default=50570)
     r.add_argument('--limit', type=float, default=90.0)
-    r.add_argument('--break-every', type=int, default=8)
+    r.add_argument('--break-every', type=int, default=6)
     r.add_argument('--auto', action='store_true')
     r.add_argument('--only', type=int, default=0, help='run only the first N rows (rehearsal)')
     a = ap.parse_args()

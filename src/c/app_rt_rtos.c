@@ -32,6 +32,10 @@
 #include "FreeRTOS.h"
 #include "board.h"
 #include "rt_lda.h"
+#if RTL_CB_LE
+#include "cb_le.h"
+#include "protocol.h"
+#endif
 #include "stm32h7xx_hal.h"
 #include "stream_buffer.h"
 #include "task.h"
@@ -48,7 +52,11 @@
 #define LEARN_PRIO 1
 #define STREAM_BYTES 4096u
 #define CHUNK 256u
-enum { EV_RX_STACK = 30, EV_LEARN_STACK = 31, EV_MSP = 32, EV_CPU_RX = 33, EV_CPU_LEARN = 34, EV_CPU_IDLE = 35 };
+enum { EV_RX_STACK = 30, EV_LEARN_STACK = 31, EV_MSP = 32, EV_CPU_RX = 33, EV_CPU_LEARN = 34, EV_CPU_IDLE = 35
+#if RTL_CB_LE
+       , EV_JACOBI_MAX_HITS = 36, EV_FAULT_HALT = 37
+#endif
+};
 
 static StaticTask_t s_rx_tcb, s_learn_tcb, s_idle_tcb;
 static StackType_t s_rx_stack[RX_STACK_WORDS], s_learn_stack[LEARN_STACK_WORDS], s_idle_stack[IDLE_STACK_WORDS];
@@ -101,25 +109,98 @@ void vApplicationIdleHook(void)
     __WFI();
 }
 
+#if RTL_CB_LE
+extern UART_HandleTypeDef huart3;
+
+static void fault_tx_polled(const uint8_t *p, uint32_t n)
+{
+    while (n--) {
+        uint32_t guard = 200000u;
+        while (!(USART3->ISR & USART_ISR_TXE_TXFNF) && --guard) {
+        }
+        if (!guard)
+            return;
+        USART3->TDR = *p++;
+    }
+}
+
+static void halt_code(int32_t code)
+{
+    /* Static BSS buffers so a corrupted task stack (e.g., stack overflow) is never relied upon. */
+    static uint8_t cmd_p[12];
+    static uint8_t st_p[8];
+    static uint8_t pkt[PK_OVERHEAD + 16];
+
+    __disable_irq();
+    /* Quiesce any active USART3 TX DMA stream and flush ongoing byte before polled writes. */
+    if (huart3.hdmatx && huart3.hdmatx->Instance) {
+        DMA_Stream_TypeDef *st = (DMA_Stream_TypeDef *)huart3.hdmatx->Instance;
+        st->CR &= ~DMA_SxCR_EN;
+        uint32_t guard = 200000u;
+        while ((st->CR & DMA_SxCR_EN) && --guard) {
+        }
+    }
+    USART3->CR3 &= ~USART_CR3_DMAT;
+    {
+        uint32_t guard = 200000u;
+        while (!(USART3->ISR & USART_ISR_TC) && --guard) {
+        }
+    }
+
+    /* Emit fail-safe stop command (cmd=0, class=Rest) twice so PC parser resyncs after any truncation. */
+    memset(cmd_p, 0, sizeof cmd_p);
+    cmd_p[8] = 0;
+    cmd_p[9] = (uint8_t)(LD_CLASSES - 1);
+    uint32_t n = pk_build(pkt, PK_COMMAND, 0xFFFFu, cmd_p, 12);
+    if (n) {
+        fault_tx_polled(pkt, n);
+        fault_tx_polled(pkt, n);
+    }
+    memset(st_p, 0, sizeof st_p);
+    st_p[0] = EV_FAULT_HALT;
+    st_p[4] = (uint8_t)code;
+    st_p[5] = (uint8_t)((uint32_t)code >> 8);
+    st_p[6] = (uint8_t)((uint32_t)code >> 16);
+    st_p[7] = (uint8_t)((uint32_t)code >> 24);
+    n = pk_build(pkt, PK_STATUS, 0xFFFFu, st_p, 8);
+    if (n)
+        fault_tx_polled(pkt, n);
+    for (;;) {
+    }
+}
+#endif
+
 static void halt(void)
 {
+#if RTL_CB_LE
+    halt_code(3);
+#else
     __disable_irq();
     for (;;) {
     }
+#endif
 }
 
 void vApplicationStackOverflowHook(TaskHandle_t task, char *name)
 {
     (void)task;
     (void)name;
+#if RTL_CB_LE
+    halt_code(1);
+#else
     halt();
+#endif
 }
 
 void rtos_assert_failed(const char *file, int line)
 {
     (void)file;
     (void)line;
+#if RTL_CB_LE
+    halt_code(2);
+#else
     halt();
+#endif
 }
 
 /* ------------------------------------------------------------------ glue */
@@ -185,6 +266,9 @@ static void diagnostics(void)
     rtl_status(EV_RX_STACK, (int32_t)((RX_STACK_WORDS - uxTaskGetStackHighWaterMark(s_rx_task)) * sizeof(StackType_t)));
     rtl_status(EV_LEARN_STACK, (int32_t)((LEARN_STACK_WORDS - uxTaskGetStackHighWaterMark(NULL)) * sizeof(StackType_t)));
     rtl_status(EV_MSP, (int32_t)board_stack_peak());
+#if RTL_CB_LE
+    rtl_status(EV_JACOBI_MAX_HITS, (int32_t)cble_jacobi_max_sweeps_hits());
+#endif
     if (last_total) {
         rtl_status(EV_CPU_RX, (int32_t)cpu_x100(rx - last_rx, dt));
         rtl_status(EV_CPU_LEARN, (int32_t)cpu_x100(learn - last_learn, dt));

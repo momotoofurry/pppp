@@ -36,7 +36,7 @@
    python3 src/pc/sim/assist_ros.py start --start-rate 10
    ```
    > 通過條件：無關節繞遠路、`measured tool < 10 mm`、`largest joint diff < 5 deg`。
-3. **桌面小物擺放與「開機深度視覺自動定位」**（不需架子；隨意 6 個寬 `2.5–6.5 cm`、高 `6–14 cm` 能站穩之小物，**等距 12 cm 平放桌面**，右側留 2 個紙膠帶放置框；範本見 [tabletop_scene.json](tabletop_scene.json)）：
+3. **桌面小物擺放與「開機深度視覺自動定位」**（不需架子；隨意 6 個**剛性、寬 `4.0–6.5 cm`**、高 `8–12 cm` 能站穩之小物，**置中對稱等距 11 cm 平放桌面**，**左右兩側各留 1 個紙膠帶放置框**，零中繼越架且左右搬運 50/50 平衡；範本見 [tabletop_scene.json](tabletop_scene.json)）：
    - **首次建立實驗室場景檔**（手臂在起點看桌面，掃描 8 幀原始點雲取中位數後**自動關閉相機節點**；已存在檔案時會拒絕覆蓋防誤寫，須加 `--force` 才覆蓋）：
      ```bash
      python3 src/pc/sim/vision_depth_cluster_ros.py --expected 6 --shelves-from lab_kit/tabletop_scene.json --snapshot-scene lab_kit/lab_scene.json
@@ -66,15 +66,18 @@
 
 ## 3. Day 2（$\ge 24\text{ h}$ 後自行重戴＋Design C 閉迴路實驗，約 28–29 分鐘）
 
-1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day 1 記號偏差）。
+1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day 1 記號偏差）。**操作者 2 秒防呆確認**：確認感測器編號 `1–4` 對應正確前臂肌群槽位且箭頭方向未裝反（保留自然重戴位移，僅防頻道誤交換／裝反）。
 2. **Option (b) 位元一致模型重載與指紋驗證**（~1 min，無需重錄 Day-1 手勢！）：
    ```powershell
    python src\pc\day2_reload.py --day-dir <Day1資料夾> --day-name <ID>_d1 --port COM6 --out-json <ID>_d2_reload.json
    ```
    > 通過條件：Pass A 10 s 指紋與 Day-1 **100% 位元一致**；Pass B `RTL_FORGET` 乾淨重載完成且 `lock_w`、`gate_thr_nV` 與 Day 1 相同（此時 `proto_n[REST] == 0`）。
 3. **啟動 Windows 橋接與中繼**（`TrignoBridge.exe` 不重送 `preset`/不重註冊，直接串流＋`udp_tcp_relay.py --udp 50556 --task 50559 --rtt <ID>_d2_rtt.csv`）。
-4. **Pre-Probe（漂移基準，~2.5 min，不開啟機械臂／不送標籤）**：6 主動手勢各 1 次（3 s）＋ 2 min 靜止。
-5. **Live `CB-LE-Conf` 實機閉迴路取放（~12 min，12 題 `crowded12`）**：
+4. **Pre-Probe（漂移基準，~2.5 min，不開啟機械臂、全程零 `cal`／零標籤）**：使用唯讀提示腳本執行 6 主動手勢各 1 次（`4.0 s` 提示）＋ `2.0 min` **純桌面靜止**（絕勿在 `TrignoBridge` 鍵入 `cal`）：
+   ```bash
+   python3 src/pc/run_probe_cues.py --mode pre --out <ID>_d2_pre_task.csv
+   ```
+5. **Live `CB-LE-Conf` 實機閉迴路取放（~13 min，2 題不計分暖身 `--practice 2` ＋ 12 題計分；每 6 題休息 60 s）**：
    - **WSL 終端機 2（機械臂控制）**：
      ```bash
      python3 src/pc/sim/assist_ros.py board --profile t1_r21 --trial-port 50570 \
@@ -88,10 +91,14 @@
        --list trials_<ID>_d2.csv --events <ID>_d2_task_events.csv \
        --manifest <ID>_d2_manifest.json --out <ID>_d2_trials_result.csv
      ```
-   - **操作提醒**：每題放下後，協助者須現場確認物體穩站架上再按 `y`，並將物體復位再按 Enter 進下一題。
-6. **Post-Probe（T1 主對照測試，~5.5 min，停掉 `assist_ros.py`、全程零 `RTL_LABEL_RANGE`）**：
-   - 6 主動手勢各 3 次（18 cues × 3 s）＋ **獨立 $\ge 3.0\text{ min}$ 靜止／手臂姿勢干擾區塊**。
-   - 實驗後以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型完成配對主對照。
+   - **操作與安全提醒**：前 2 題不計分練習（`--practice 2`）即開啟閉迴路 `CB-LE-Conf` 作為無提示冷啟動暖身；每題放下後請受試者按 `S` 退回模式 1（觸發 `retract_confirmed` 與 `retract_done`），`assist_ros.py` 隨即自動啟動**題間安全鎖定**（手臂停機 `v=0`），待鎖定生效後協助者再伸手確認物體穩站並復位、按 Enter 進下一題。若逾時卡在模式 2 且 `S` 手勢失效，協助者請先扶住物體並確認桌面清空後輸入 `f` + Enter，系統會依序**先於原位張開夾爪釋放物體（0.5 s）→ 再沿 `-x` 直線退回安全平面 → 最後回起點**。
+6. **強制前臂恢復休息（2.0 min）＋ Post-Probe（T1 主對照測試，~6.0 min，先停掉 `assist_ros.py`、全程零 `RTL_LABEL_RANGE` 與零 `cal`）**：
+   - 完成第 12 題後，**強制受試者坐姿完全放鬆前臂 2.0 分鐘**（避免伸肌疲勞污染 Post-Probe 頻譜與靜止誤觸率）。
+   - 執行唯讀提示腳本：6 主動手勢各 3 次（18 cues × `4.0 s`）＋ **獨立 `3.0 min` 純桌面靜止區塊**（受試者前臂平放桌面完全放鬆，**嚴禁混入手臂抬舉／姿勢干擾**）：
+     ```bash
+     python3 src/pc/run_probe_cues.py --mode post --out <ID>_d2_post_task.csv
+     ```
+   - 實驗後以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型完成配對主對照與 2×2 消融分析。
 7. **收尾（3 min）**：填寫 NASA-TLX、備份全資料夾檔案（含 `manifest.json`）。
 
 ---
