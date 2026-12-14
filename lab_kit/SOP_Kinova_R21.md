@@ -92,9 +92,9 @@
        --manifest <ID>_d2_manifest.json --out <ID>_d2_trials_result.csv
      ```
    - **操作與安全提醒**：前 2 題不計分練習（`--practice 2`）即開啟閉迴路 `CB-LE-Conf` 作為無提示冷啟動暖身；每題放下後請受試者按 `S` 退回模式 1（觸發 `retract_confirmed` 與 `retract_done`），`assist_ros.py` 隨即自動啟動**題間安全鎖定**（手臂停機 `v=0`），待鎖定生效後協助者再伸手確認物體穩站並復位、按 Enter 進下一題。若逾時卡在模式 2 且 `S` 手勢失效，協助者請先扶住物體並確認桌面清空後輸入 `f` + Enter，系統會依序**先於原位張開夾爪釋放物體（0.5 s）→ 再沿 `-x` 直線退回安全平面 → 最後回起點**。
-6. **強制前臂恢復休息（2.0 min）＋ Post-Probe（T1 主對照測試，~6.0 min，先停掉 `assist_ros.py`、全程零 `RTL_LABEL_RANGE` 與零 `cal`）**：
+6. **強制前臂恢復休息（2.0 min）＋ Post-Probe（T1 主對照測試，實際執行約 `6.0 min`〔`18 × (4.0+2.5) s ≈ 2.0 min` ＋ `3.0 min` 純靜止 ＋ `1.0 min` 姿態〕；全程 `assist_ros.py` 已關閉、Kinova 解除武裝，FA 定義為 MCU S7 解碼輸出 `PK_COMMAND`，全程零 `RTL_LABEL_RANGE` 與零 `cal`）**：
    - 完成第 12 題後，**強制受試者坐姿完全放鬆前臂 2.0 分鐘**（避免伸肌疲勞污染 Post-Probe 頻譜與靜止誤觸率）。
-   - 執行唯讀提示腳本：6 主動手勢各 3 次（18 cues × `4.0 s`）＋ **獨立 `3.0 min` 純桌面靜止區塊**（受試者前臂平放桌面完全放鬆，**嚴禁混入手臂抬舉／姿勢干擾**）：
+   - 執行唯讀提示腳本：`18` 個主動 `4.0 s` 手勢提示（6 類 × 3 次）→ **`3.0 min` 純桌面靜止區塊**（`rest_on`/`rest_off`，T1 共同主要安全指標；受試者前臂平放桌面完全放鬆，**嚴禁混入手臂抬舉／姿勢干擾**）→ **選配標準化 `1.0 min` 手臂姿態干擾區塊**（`4` 個標準姿態各 `15 s`：手肘彎曲／掌心朝下／掌心朝上／抬高 15 cm，記錄為 `posture_rest_on`/`posture_rest_off`，僅供次要穩健度分析，絕不計入 T1 主靜止；若須略過可加 `--posture-sec 0`，此時總長約 `5.0 min`）：
      ```bash
      python3 src/pc/run_probe_cues.py --mode post --out <ID>_d2_post_task.csv
      ```
