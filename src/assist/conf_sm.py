@@ -32,6 +32,7 @@ consensus design (locked before multi-subject data collection):
 """
 import json
 import math
+import os
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -103,6 +104,12 @@ class RangeCommand:
     n_clean_est: int
     age_win: int
     milestone: str
+
+
+def default_rejected_path(manifest_path: str) -> str:
+    """<x>_manifest.json -> <x>_rejected_windows.jsonl (same folder; any other name: <stem>_rejected_windows.jsonl)"""
+    stem = manifest_path[:-len('_manifest.json')] if manifest_path.endswith('_manifest.json') else os.path.splitext(manifest_path)[0]
+    return stem + '_rejected_windows.jsonl'
 
 
 class ConfStateMachine:
@@ -538,6 +545,12 @@ class ConfStateMachine:
             self.mcu_expired += 1
         else:
             self.mcu_errors += 1
+
+    def save_session_outputs(self, rejected_path: object) -> Dict[str, object]:
+        """End of a live session: write rejected_windows.jsonl and return the manifest fields (PREREG_GATE3 2.2 item 6)."""
+        n = self.save_rejected_jsonl(rejected_path)
+        return {'rejected_windows_jsonl': str(rejected_path), 'rejected_windows_n': n,
+                'yield_summary': self.yield_summary()}
 
     def save_rejected_jsonl(self, path: object) -> int:
         """Write all rejected segment records to JSONL for poisoning-condition analysis."""

@@ -5,8 +5,8 @@
 > 安全總原則：**急停一直在協助者手邊；每一步過關再進下一步；任何異常立即急停。**
 
 **路徑慣例（全篇適用）**
-- WSL 每個終端機開啟後**先 `cd ~/model-leaf`**（repo 根目錄）；Windows 端 PowerShell 也先 `cd` 到 Windows 上的 repo 根目錄。
-- 所有紀錄檔一律寫進 **`data/<ID>/`**（WSL）與 **`data\<ID>\`**（Windows）。`data/` 已列入 `.gitignore`；檔案若寫在別處，`--profile t1_r21` 會因「工作目錄有未提交檔案」拒絕啟動。
+- WSL 每個終端機開啟後**先 `cd ~/model-leaf`**（repo 根目錄）；Windows 端 PowerShell 先 `cd \\wsl.localhost\Ubuntu-22.04\home\momo1234\model-leaf`（同一個 repo，`.exe` 與 `.py` 都從這裡執行）。
+- 紀錄檔分兩處：**Windows 端（EMG、MCU、TaskScreen、重載 JSON）寫本機硬碟 `D:\r21_data\<ID>\`**（WSL 內看到的是 `/mnt/d/r21_data/<ID>/`），WSL 端（機械臂、試驗、Probe）寫 **`data/<ID>/`**。`data/` 已列入 `.gitignore`；WSL 檔案若寫在別處，`--profile t1_r21` 會因「工作目錄有未提交檔案」拒絕啟動。
 - `<ID>` 為受試者代碼（如 `T01`，絕不用真名）。
 
 ---
@@ -19,13 +19,15 @@
    ```
    > 通過條件：`PASS`（單調時鐘與硬體時鐘速率差 `< 0.1%`，無 `> 0.1 s` 停頓）。
 2. **確認控制電腦有線接手臂**（禁 Wi-Fi），於 WSL 測試 `ping <手臂IP>`。
-3. **確認 repo 乾淨、建資料夾**（WSL）：
+3. **一鍵上機前檢查**（兩邊都要 `READY`；只讀，不改任何東西，只建立兩個資料夾）：
    ```bash
-   git status --porcelain        # 必須沒有任何輸出
-   python3 src/pc/test_sop_commands.py   # 本手冊的指令與參數都還對得上程式：必須 ALL OK
-   mkdir -p data/<ID>
+   python3 tools/preflight.py --id <ID> --arm-ip <IP>
    ```
-   Windows 端同樣建 `data\<ID>\`。
+   > 檢查 repo 乾淨且與 GitHub 同步、場景檔 SHA 與 yaml 一致（仍是範本時提醒）、跑全部 6 支測試（含本手冊指令對照 `test_sop_commands.py`）、ping 手臂，並建立 `data/<ID>/`。加 `--jitter` 可順便跑完第 1 項（5 min）。
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools\preflight_win.ps1 -Id <ID>
+   ```
+   > 檢查 Python 套件、兩個 `.exe` 比 `.cs` 新、COM6 存在且沒被占用、**經 ST-LINK 讀回板上韌體並比對 `t1_r21.yaml` 的 `firmware_md5`**（只讀，讀完會重開板子）、`D:\r21_data\<ID>\` 與剩餘空間、Trigno Control Utility 是否已開。韌體 MD5 不符時**不要開始**。
 4. **編譯／確認最新 Windows `TrignoBridge.exe` 與 `TaskScreen.exe`**（若有更新 `.cs`；`/codepage:65001` 必加，否則中文變亂碼）：
    ```powershell
    & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /codepage:65001 /target:exe /out:build\pc\TrignoBridge.exe src\pc\TrignoBridge.cs
@@ -77,24 +79,29 @@
 1. 於前臂近端 1/3 處，以 **90° 等距環狀貼附 4 顆 Delsys Avanti**（Ch1 背側 0°、Ch2 橈側／拇指側 90°、Ch3 腹側 180°、Ch4 尺側／小指側 270°；箭頭一律朝手腕，不刻意尋找單一肌腹，與預鎖定 `[0, 2, 4, 6]` 對稱環狀子集一致；記錄鬆緊帶記號與 slots）。
 2. **啟動 Windows `TrignoBridge.exe`（錄製用）**（`--preset s7_r21` 會自動先發 `RTL_FORGET`，再設定 `0x1CF`、`gate 50 2`、`reject 0 0 5 2`、`report 3`）：
    ```powershell
-   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv data\<ID>\<ID>_d1_S_emg.csv --mcu-csv data\<ID>\<ID>_d1_S_mcu.csv --ops-csv data\<ID>\<ID>_d1_S_ops.csv
+   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv D:\r21_data\<ID>\<ID>_d1_S_emg.csv --mcu-csv D:\r21_data\<ID>\<ID>_d1_S_mcu.csv --ops-csv D:\r21_data\<ID>\<ID>_d1_S_ops.csv
    ```
 3. **註冊提示段（約 2.5 分鐘）**：另開 PowerShell，啟動提示畫面，按空白鍵開始。7 個 S7 手勢 × 3 輪，每個提示 4 s：
    ```powershell
-   .\build\pc\TaskScreen.exe --subject <ID> --day 1 --cond S --out data\<ID> --gestures seven --segments labelled --reps 3 --cue 4
+   .\build\pc\TaskScreen.exe --subject <ID> --day 1 --cond S --out D:\r21_data\<ID> --gestures seven --segments labelled --reps 3 --cue 4
    ```
-   > 產出 `data\<ID>\<ID>_d1_S_task.csv`。第 1 輪＝Phase 1（鎖定白化 `W_bb`），第 2–3 輪＝Phase 2（OAS-LDA）。做錯就整段重錄，`--cond` 改用 `T`（檔名同步改 `_d1_T`）；不要刪檔。
+   > 產出 `D:\r21_data\<ID>\<ID>_d1_S_task.csv`。第 1 輪＝Phase 1（鎖定白化 `W_bb`），第 2–3 輪＝Phase 2（OAS-LDA）。做錯就整段重錄，`--cond` 改用 `T`（檔名同步改 `_d1_T`）；不要刪檔。
 4. **把模型寫進板子**：在橋接視窗按 `Ctrl+C` 關閉（釋放 COM6），然後執行：
    ```powershell
-   python src\pc\day2_reload.py --no-sim --day-dir data\<ID> --day-name <ID>_d1_S --port COM6 --out-json data\<ID>\<ID>_d1_enroll.json
+   python src\pc\day2_reload.py --no-sim --day-dir D:\r21_data\<ID> --day-name <ID>_d1_S --port COM6 --out-json D:\r21_data\<ID>\<ID>_d1_enroll.json
    ```
    > 通過條件：印出 `[LIVE RELOAD OK]`（兩次 `FIT = 0`，且兩次的 `lock_w`、`gate_thr` 相同）。`<ID>_d1_enroll.json` 是 Day-2 的比對基準，務必保存。  
-   > 選配離線核對（WSL，需 gcc）：把 `_d1_S_emg.csv`、`_d1_S_task.csv` 複製到 WSL 的 `data/<ID>/`，再執行 `python3 src/pc/day2_reload.py --day-dir data/<ID> --day-name <ID>_d1_S`。
+   > 選配離線核對（WSL，需 gcc）：`python3 src/pc/day2_reload.py --day-dir /mnt/d/r21_data/<ID> --day-name <ID>_d1_S`。
 5. **熟悉練習（3–4 次取放，不計分）**：重新開橋接，但**不加 `--preset`**（加了會清掉剛寫入的模型），檔名改 `_d1_P`；然後照 §3.5 的指令操作手臂，檔名中的 `d2` 一律改為 `d1`，試驗清單用：
    ```bash
    python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 0 --practice 4 --seed <YYYYMMDD> --out data/<ID>/trials_<ID>_d1.csv
    ```
    > Day-1 練習中的線上更新只影響當天；Day 2 一律從 `_d1_S` 重新載入。
+6. **Day 1 資料檢查**（離開前；只讀）：
+   ```bash
+   python3 tools/postcheck.py --id <ID> --day 1
+   ```
+   > 必須 `COMPLETE`：EMG 2000 Hz、4 頻道都有訊號、7 個手勢各 ≥ 2 次提示且落在錄音時間內、`<ID>_d1_enroll.json` 存在。若當天改用 `--cond T` 重錄，加 `--cond T`。`FAIL` 就當場補錄，不要等到 Day 2 才發現。
 
 ---
 
@@ -103,15 +110,15 @@
 1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day-1 環狀記號的偏差）。**操作者 2 秒防呆確認**：感測器編號 `1–4` 對應正確的 90° 象限（背／橈／腹／尺），且箭頭一律朝手腕、沒有裝反（保留自然重戴位移，只防頻道互換或裝反）。
 2. **重載 Day-1 模型並和 Day 1 比對**（~1 min，不必重錄手勢；橋接此時**不要**開著）：
    ```powershell
-   python src\pc\day2_reload.py --no-sim --day-dir data\<ID> --day-name <ID>_d1_S --port COM6 --expect-json data\<ID>\<ID>_d1_enroll.json --out-json data\<ID>\<ID>_d2_reload.json
+   python src\pc\day2_reload.py --no-sim --day-dir D:\r21_data\<ID> --day-name <ID>_d1_S --port COM6 --expect-json D:\r21_data\<ID>\<ID>_d1_enroll.json --out-json D:\r21_data\<ID>\<ID>_d2_reload.json
    ```
    > 通過條件：`[LIVE RELOAD OK]` **且** `[MATCHES DAY 1]`，即 `lock_w`、`gate_thr`、10 s 指紋視窗數與指紋 SHA-256 都和 Day 1 完全相同。腳本最後一次是 `RTL_FORGET` 後的乾淨重載，所以 `proto_n[REST] == 0`。出現 `RELOAD MISMATCH` 就**停止實驗**，先查韌體 MD5 與檔案。
 3. **啟動 Windows 橋接與中繼**（**不加 `--preset`**，不重新註冊，只串流）：
    ```powershell
-   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv data\<ID>\<ID>_d2_emg.csv --mcu-csv data\<ID>\<ID>_d2_mcu.csv --ops-csv data\<ID>\<ID>_d2_ops.csv
+   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv D:\r21_data\<ID>\<ID>_d2_emg.csv --mcu-csv D:\r21_data\<ID>\<ID>_d2_mcu.csv --ops-csv D:\r21_data\<ID>\<ID>_d2_ops.csv
    ```
    ```powershell
-   python src\pc\udp_tcp_relay.py --udp 50556 --task 50559 --rtt data\<ID>\<ID>_d2_rtt.csv
+   python src\pc\udp_tcp_relay.py --udp 50556 --task 50559 --rtt D:\r21_data\<ID>\<ID>_d2_rtt.csv
    ```
 4. **Pre-Probe（漂移基準，約 2.7 min；不開機械臂，全程零 `cal`、零標籤）**：唯讀提示腳本，6 個主動手勢各 1 次（`4.0 s` 提示＋`2.5 s` 間隔）＋`2.0 min` **純桌面靜止**（絕勿在 `TrignoBridge` 鍵入 `cal`）：
    ```bash
@@ -123,8 +130,10 @@
      python3 src/pc/sim/assist_ros.py board --profile t1_r21 --trial-port 50570 \
        --task-events data/<ID>/<ID>_d2_task_events.csv --events data/<ID>/<ID>_d2_board_events.csv \
        --log data/<ID>/<ID>_d2_assist_board.csv --labels data/<ID>/<ID>_d2_assist_labels.csv \
-       --manifest data/<ID>/<ID>_d2_manifest.json --effort-limit 25 --limit 2400
+       --manifest data/<ID>/<ID>_d2_manifest.json --rejected data/<ID>/<ID>_d2_rejected_windows.jsonl \
+       --effort-limit 25 --limit 2400
      ```
+     > 結束（含 `Ctrl+C`）時寫出 `manifest.json` 與 `rejected_windows.jsonl`（被拒段落，Gate-3 次要分析 6 用），manifest 內記錄被拒段數。
    - **WSL 終端機 3（協助者試驗紀錄）**：
      ```bash
      python3 src/pc/sim/kinova_trials.py run --profile t1_r21 \
@@ -146,7 +155,14 @@
      python3 src/pc/run_probe_cues.py --mode post --out data/<ID>/<ID>_d2_post_task.csv
      ```
    - 實驗後，以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型（`<ID>_d1_S`），完成配對主對照與 2×2 消融分析。
-7. **收尾（3 min）**：填寫 NASA-TLX；備份 Windows `data\<ID>\` 與 WSL `data/<ID>/` 兩邊整個資料夾（含 `manifest.json`、`_d1_enroll.json`、`_d2_reload.json`）。
+7. **收尾（3 min）**：
+   ```bash
+   python3 tools/postcheck.py --id <ID> --day 2
+   ```
+   > 必須 `COMPLETE`：重載與 Day 1 一致、EMG 涵蓋 Pre/Post-Probe、Post-Probe 18 個提示＋3 min 靜止、12 題計分都有結果、manifest 乾淨（無 `dirty`、無排練旗標、ROS 稽核無錯）、被拒段落檔已寫出。  
+   填寫 NASA-TLX；備份 Windows `D:\r21_data\<ID>\` 與 WSL `data/<ID>/` 兩個資料夾（含 `manifest.json`、`_d1_enroll.json`、`_d2_reload.json`）。
+
+**每天手寫紀錄（程式不會記）**：環狀貼附記號與 slots（Day 2 另記與 Day 1 的偏差）、Day 1／Day 2 實際開始時間（間隔 ≥ 24 h）、`preflight_win.ps1` 印出的韌體 MD5、每次急停／`f` 強制退回／異常的時間與原因、任何重錄（例如 `--cond T`）。
 
 > **Day 2 時間合計約 32 min**：重戴 4＋重載 1＋Pre-Probe 2.7＋閉迴路 13＋休息 2＋Post-Probe 6＋收尾 3。
 

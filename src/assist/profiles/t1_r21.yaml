@@ -3,6 +3,9 @@
 # Do NOT modify after multi-subject data collection begins without a timestamped addendum.
 profile: t1_r21
 firmware_preset: s7_4ch_r21_k9
+# Flashed image the pre-session check reads back from the board (tools/preflight_win.ps1): commit 0180a05
+firmware_md5: 0b03797906570c8a849370b1dd0a419b
+firmware_bytes: 39672
 # R21 flat tabletop (SOP_Kinova_R21.md 1.3). After the first lab snapshot, replace both lines with
 # lab_kit/lab_scene.json + its sha256, commit, and only then collect data (profile_guard checks the SHA).
 scene: lab_kit/tabletop_scene.json

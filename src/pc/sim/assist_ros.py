@@ -618,6 +618,8 @@ def main():
     ap.add_argument('--no-grip-check', action='store_true',
                     help='Rehearsal-only override to disable --grip-check on mock hardware without physical objects')
     ap.add_argument('--manifest', default=None, help='Path to write JSON session manifest & PREREG_R21 diagnostics')
+    ap.add_argument('--rejected', default=None,
+                    help='conf_sm rejected segments JSONL (PREREG_GATE3 2.2 item 6); default <manifest stem>_rejected_windows.jsonl')
     ap.add_argument('--target', type=int, default=0)
     ap.add_argument('--error', type=float, default=0.12)
     ap.add_argument('--seed', type=int, default=1)
@@ -1255,6 +1257,15 @@ def main():
                 'range_labels_sent': n_ranges,
                 'conf_sm_diagnostics': csm.diagnostics() if csm is not None else None,
             }
+            if csm is not None:
+                rpath = a.rejected or CM.default_rejected_path(mpath)
+                try:
+                    with poll.lock:
+                        manifest.update(csm.save_session_outputs(rpath))
+                    print(f'rejected windows written: {rpath} ({manifest["rejected_windows_n"]} segments)', flush=True)
+                except Exception as e:                 # never lose the manifest because of this file
+                    manifest['rejected_windows_error'] = repr(e)
+                    print(f'  !! rejected windows not written: {e!r}', flush=True)
             PG.write_manifest(mpath, manifest)
             print(f'manifest written: {mpath}', flush=True)
         if end_audit_err:

@@ -13,8 +13,10 @@ Verifies all Antigravity + Claude Opus 5.5 consensus invariants:
   9) PREREG_R21 Section 2.4 diagnostics (ConfRate, fallback_duration_pct, apply_latency_s).
  10) End-to-end replay over Day-1 T00_d1_S synthetic milestones with zero crashes and valid ranges.
 """
+import json
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -345,6 +347,20 @@ def test_rejected_jsonl_yield_and_arbitration_gate():
     print('[PASS] test_rejected_jsonl_yield_and_arbitration_gate')
 
 
+def test_session_outputs_for_manifest():
+    """assist_ros end of session: default path next to the manifest, JSONL written, fields for the manifest"""
+    assert CM.default_rejected_path('data/T01/T01_d2_manifest.json') == 'data/T01/T01_d2_rejected_windows.jsonl'
+    assert CM.default_rejected_path('x/run.json') == 'x/run_rejected_windows.jsonl'
+    sm = CM.ConfStateMachine(CM.ConfConfig())
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, 'sub', 'T01_d2_rejected_windows.jsonl')
+        out = sm.save_session_outputs(p)
+        assert os.path.exists(p) and out['rejected_windows_n'] == 0 and out['rejected_windows_jsonl'] == p
+        assert isinstance(out['yield_summary'], dict)
+        json.dumps(out)
+    print('[PASS] test_session_outputs_for_manifest')
+
+
 if __name__ == '__main__':
     test_never_rest_and_short_grip_survives()
     test_reversal_rejects_only_reversed_segment()
@@ -355,4 +371,5 @@ if __name__ == '__main__':
     test_u32_wraparound_inflight_timeout_and_rlock_threads()
     test_lowering_start_closes_grip_open()
     test_rejected_jsonl_yield_and_arbitration_gate()
+    test_session_outputs_for_manifest()
     print('S1 CONF_SM ALL OK')
