@@ -1,55 +1,54 @@
-# 在微控制器上每次配戴自我校正的肌電介面與機械臂閉迴路控制
+# 微控制器上之跨日肌電自適應解碼與機械臂共享控制（`CB-LE-Conf` / `R21`）
 
-碩士論文研究的程式、STM32H753 韌體、ROS 2 / Gazebo 模擬環境、實驗工具與研究紀錄（NYCU BMA Lab，2026-10 ～ 2026-12）。
+碩士論文研究程式碼、STM32H753ZI 韌體（`s7_4ch_r21_k9`）、ROS 2 / Gazebo / MuJoCo 模擬環境、實機 SOP 與統計驗證套件（NYCU BMA Lab，目標畢業 2028-06）。
 
-**一句話**：sEMG 手勢介面重新配戴後常因電極位移與阻抗變化而退化。本專案以 **4 通道前臂 sEMG** 搭配 **STM32H753 單晶片邊緣運算**，透過 **4×4 AIRM 黎曼切空間＋對數振幅特徵（R16/R20）** 與 **任務完成後確認的事後標籤（Hindsight Labels）**，在片上以閉式充分統計量增量更新縮減 LDA，並驅動 **Kinova Gen3 7-DoF ＋ Robotiq 2F-85** 安全完成取放任務。
+**一句話定位**：在「**僅 4 通道前臂 sEMG（近端 1/3 處 90° 等距環狀貼附）＋ 單顆 STM32H753ZI 微控制器（512 KB AXI SRAM，無 NPU）＋ 連續機械臂取放任務**」下，同時解決 **65–85% 靜止主導與 10×–190× 能量落差導致之線上黎曼對齊崩潰**，以及 **連續操作偽標籤循環偏差與確認毒化**，實現受控實驗室取放任務下之「跨日免重新註冊（re-enrollment-free）」閉迴路自校準。
 
-> - 研究紀錄正本（所有預先登錄與實測出處）：[`report.md`](report.md)（第 35 節為主線）
-> - 系統分層細節：[`ARCHITECTURE.md`](ARCHITECTURE.md)
-> - 接手／換機／文獻：[`docs/接手指南.md`](docs/接手指南.md)、[`docs/接續工作指南.md`](docs/接續工作指南.md)、[`docs/literature/`](docs/literature/)、[`docs/AI提示範本.md`](docs/AI提示範本.md)
+> - **核心問題定義與歸因防火牆**：[`docs/design/PROBLEM_DEFINITION_R21.md`](docs/design/PROBLEM_DEFINITION_R21.md)
+> - **預先登錄文件**：[`results/tnsre_r21/PREREG_R21.md`](results/tnsre_r21/PREREG_R21.md)（歷史鎖定 `84eb62c`）、[`results/tnsre_r21/PREREG_R21_ADDENDUM.md`](results/tnsre_r21/PREREG_R21_ADDENDUM.md)、[`results/tnsre_r21/PREREG_GATE3_DRAFT.md`](results/tnsre_r21/PREREG_GATE3_DRAFT.md)（`v0.4`，多受試者確認研究草稿）
+> - **系統架構細節**：[`ARCHITECTURE.md`](ARCHITECTURE.md) ｜ **實機實驗 SOP**：[`lab_kit/SOP_Kinova_R21.md`](lab_kit/SOP_Kinova_R21.md)
+> - **研究紀錄正本**：[`report.md`](report.md) ｜ **文獻與接手指南**：[`docs/literature/`](docs/literature/)、[`docs/接手指南.md`](docs/接手指南.md)
 
 ---
 
-## 系統全貌（已驗證之 STM32 `s7_4ch_r20` 閉迴路主線）
+## 系統全貌（`s7_4ch_r21_k9` 閉迴路主線）
 
 ```mermaid
 flowchart LR
-    T["Delsys Trigno Avanti<br/>4-ch 目標肌肉, 2 kHz"] -->|TCP 50041| B["PC: TrignoBridge.exe<br/>僅轉送原始 int16 樣本"]
-    B -->|"UART 921600"| M["STM32H753 (s7_4ch_r20)<br/>40D Log + 10D AIRM TS<br/>OAS LDA + 600 窗 seqlock"]
-    M -->|"S7 指令 + PRED 心跳"| B
-    B -->|UDP 50556| R["udp_tcp_relay.py<br/>來回 1.0 ms"]
-    R -->|TCP 50560| A["ROS 2: assist_ros.py<br/>兩模式 0 碰撞 + 意圖鎖定"]
+    T["Delsys Trigno Avanti<br/>4-ch 90° 環狀前臂近端 1/3, 2 kHz"] -->|TCP 50041| B["PC: TrignoBridge.exe<br/>轉送原始 int16 樣本 + CSV 紀錄"]
+    B -->|"UART 921600"| M["STM32H753ZI (s7_4ch_r21_k9)<br/>70-D AIRM-W + MB3-TS30-Iso<br/>CB-LE O(1) 原型 + OAS-LDA<br/>雙緩衝無鎖切換 + 256 窗歷史"]
+    M -->|"S7 指令 + PK_PRED 心跳"| B
+    B -->|UDP 50556| R["udp_tcp_relay.py<br/>UDP ↔ TCP (WSL2)"]
+    R -->|TCP 50560| A["ROS 2: assist_ros.py<br/>平面桌面對稱側翼 (tabletop_scene.json)<br/>固定 2-Mode 共享自主 + 5 層安全護欄"]
     A -->|"JointTrajectory + 2F-85"| K["Kinova Gen3 7-DoF<br/>+ Robotiq 2F-85"]
-    A -.->|"任務確認事後標籤 (labeler.py)"| R
+    A -.->|"物理接觸驗證 ConfStateMachine<br/>(pick/place/retract + rejected_windows.jsonl)"| R
     R -.-> B
     B -.->|"RTL_LABEL_RANGE"| M
 ```
 
----
-
-## 已預先登錄與實機驗證之核心指標（1 KB = 1024 B）
-
-> 所有數字皆取自 [`report.md`](report.md)，明確區分公開跨日資料、作者本人同日重配戴測試（`n=1`）、板端實測與模擬測試。
-
-| 項目 | 實測數值 | 驗證條件與限制 | report 節次 |
-| :--- | :--- | :--- | :---: |
-| **公開跨 29 天 4-ch 特徵增益（`Log40D+TS10 (RA)`）** | 當天校正 **88.73%**（+11.37 vs Base, 43/43）；跨日累積 **91.41%**（+10.45, 42/43）；**零樣本跨日 81.55%**（+15.05, 43/43） | GrabMyo 公開資料集（**43 位健康受試者**，Day 1 / 8 / 29，7 類，4 通道） | 35.110 |
-| **S7 預先登錄四項確認（P1/P2、R16、R19、R20）** | 凍結板任務成功率 **97.6%**、休息誤觸 **1.39 次/分**；R16 **+5.0 點**；R19 誤標 **1.9%**；R20-A **+6.11**、R20-B **+1.35**（全數 PASS） | 作者本人 `T00_d1_S / d2_S`（**n = 1，同日不畫框拆掉重貼、間隔約 25 分鐘**，非隔夜跨日） | 35.111 |
-| **STM32H753 `s7_4ch_r20` 實機燒錄與 2 kHz 重播** | Flash **34.05 KB**、AXI RAM **305.87 KB**；PC vs 板子 **1,000 / 1,000 窗 100.000% 逐位元一致**；端到端中位延遲 **5.95 ms**（P99 **6.76 ms**）；完整 450 窗 AIRM+LDA 擬合 **378.88 ms** | 實體 NUCLEO-H753ZI（480 MHz，UART 921600，0 掉封包；`learn_task` stack 峰值 1,884/2,048 B 待擴至 4 KB） | 35.112–35.113 |
-| **真韌體擁擠場景閉迴路模擬（`s7_4ch_r20`）** | **800 / 800 試驗 100.0% 成功**；開事後標籤後保留集錯向步數 d1 **−3.14 點**、d2 **−0.66 點**，d2 誤鎖 **0.55 → 0.27 次/試驗** | `closed_loop_fw.py`（6 物體擁擠場景，`T00_d1_S / d2_S` 真實錄音＋真 C99 韌體，模擬使用者） | 35.113 |
-| **控制層轉送延遲** | 來回 **1.0 ms** | `udp_tcp_relay.py` ack 實測 | 35.85 |
-| **重要實驗決議（不重複誇大）** | EMG 信心調速（35.94）與純離散路徑導引輔助（35.99–35.100）在實機試次數下檢定力不足（9–19%），**不在實機比較導引輔助** | 實機 Kinova 聚焦可行性（K1）與實機事後標籤（K3），或升級受試者實驗典範 | 35.94、35.99–35.100 |
+> **開局視覺品質檢核（`C'` Guard）**：`vision_depth_cluster_ros.py --verify-scene` 僅於開局前單次校驗桌面物體位置並寫入 `scene_sha256` 後退出；閉迴路試行與 Pre/Post-Probe 全程維持 `vision_enabled: false`（`ros_audit_count` 線上稽核）。
 
 ---
 
-## 2026-12 探索性原型（尚未經預先登錄與實體真人驗證）
+## 核心指標與資料分層（`1 KB = 1024 B`）
 
-> 以下為 2026-12 開發之 opt-in 實驗原型，**尚未取代已通過預先登錄之 `s7_4ch_r20` 主線**；是否納入最終碩論待進實驗室 Go/No-Go 硬體檢核（確認 5 類同構手勢分離度、IMU 串流來源與真人實驗設計）後定案，文獻初查見 [`docs/literature/文獻搜尋_2026-12-10_具身雙速共享自主.md`](docs/literature/文獻搜尋_2026-12-10_具身雙速共享自主.md)：
+> 所有公開資料集開發驗證、預註冊後外部驗證、MCU 硬體實測與軟體模擬皆嚴格分層報告，絕不混談。
 
-- **雙速語意先驗與衝突覆寫原型**（`src/pc/sim/llm_prior_node.py`、`src/assist/modes.py --dual-rate`、`src/assist/dual_rate_bench.py`）：Gemini Structured JSON 先驗 + 信心門控對數先驗退火覆寫；目前僅完成軟體單元測試與合成使用者基準（非真人實驗證明）。
-- **前臂 IMU 相對歸零離合與滑鼠模擬試玩**（`modes.py ImuClutch`、`assist_ros.py --imu-clutch`、`src/pc/sim/imu_mouse_pad.py`）：模擬 360° 連續指向與 5 類直覺手勢；實機待確認 Delsys Avanti Port `50044` 是否有 IMU（`report.md` L3608 已確認 IM 感測器不串流）或改接實驗室 Xsens MTw。
-- **免 AprilTag 腕部深度聚類與 3D PCA 站／躺姿自動夾爪姿態**（`src/pc/sim/vision_depth_cluster_ros.py`、`src/assist/grasp_pose.py`、`src/pc/sim/assist_world_crowded12.world`）：Gazebo 完美深度下 OpenCV 向量化 2.57 ms/幀、7 種站／躺姿態 Gen3 IK 達 0.00 mm；實機僅適用不透明物體（透明玻璃器皿易失效）。
-- **`RTL_ONLINE_R4` 編譯消融選項**（`src/c/rt_lda.c`，預設 `0` 關閉）：在單位矩陣取切空間並扣 session 平均；因後續仍有 z-score，代數上等同拿掉 AIRM 同餘對齊（RA），僅供與預先登錄 R20 做消融比較，**不取代 R20**。
+| 層級 / 項目 | 實測數值 | 驗證條件與 Git 證據 | 出處 |
+| :--- | :--- | :--- | :--- |
+| **開發集雙重不平衡診斷** | `30%→85%` Rest 偏移下 `Naive-Online` Rest FA 惡化至 `73.1–83.0%`（GrabMyo）/ `76.7–80.6%`（DB6）；Trace 落差中位 `192.4×` / `14.2×` | GrabMyo (`N=43`)、Ninapro DB6 (`N=10`)，已於 `PREREG_R21.md` 鎖定時封存（`84eb62c`, `2026-12-10 02:54`） | `PREREG_R21.md` |
+| **預註冊後外部跨日驗證** | 鎖定 4 通道子集 `[0, 2, 4, 6]`（ring-1 對稱）與 `[0, 1, 4, 5]` 跨日驗證；`CB-LE-Pseudo` 呈現負向結果證實偽標籤循環偏差 | Kyranou (`N=8`, Delsys Trigno 2 kHz, 50 Hz notch)，於 `PREREG_R21.md` 鎖定 15 小時後產出（`c47d716`, `2026-12-10 17:58`） | `results/tnsre_r21/kyranou_r21_external.json` |
+| **2×2 耦合消融分析** | 完整拆解 Alignment × Classifier Refitting 主效應與交互作用（含 `CB-LE-Pseudo` 負對照） | 於鎖定 3.7 天後產出（`4ebd462`, `2026-12-13 20:51`） | `results/tnsre_r21/r21_2x2_ablation_results.json` |
+| **STM32H753ZI `s7_4ch_r21_k9` 實機硬即時** | Flash **`38.70 KB`**；AXI SRAM **`425.72 KB / 512 KB`**（`CB-LE` 4-band SPD 狀態 `1,120 B < 2 KB`、核心學習器 `< 20 KB`）；E2E 推論（`N=300`）**中位 `6.31 ms` / P99 `6.88 ms` / max `6.98 ms`**；線上更新（`N=4`）**中位 `5.16 ms` / max `5.23 ms`**（`N>=100` DWT WCET 壓測排定於 Gate-2）；`CRC/OVF/ERR = 0` | NUCLEO-H753ZI (`arm-none-eabi-gcc 14.3.1 -Os`, 2 kHz UART 921600)；S7 指令 `18/18 (100%)`；凍結基準 `s7_4ch_r20` MD5 `a621698b...` 零變動；另備 FreeRTOS 選配建置（`441.98 KB` AXI SRAM） | `PREREG_R21_ADDENDUM.md`、`PROBLEM_DEFINITION_R21.md` |
+| **S4 ROS 2 假硬體 12 題彩排與 MuJoCo 展示** | 平面桌面對稱側翼 `12/12` 全路徑零中繼誤鎖（`wSh=0`）、`ros_audit_count = 118` 全過、MCU 回寫 48 段（0 過期、0 Rest）；MuJoCo Kinova Gen3 + 2F-85 頂抓 `2/2`（0.0 mm 鄰物偏移） | 軟體接線、狀態機與運動學驗證（**不代表實體機械臂真人效能**） | `lab_kit/tabletop_scene.json`、`src/pc/sim/mujoco_r21_demo.py` |
+
+---
+
+## 歸因防火牆與範疇邊界
+
+- **主貢獻層（Primary Claim）**：單一受控實驗室取放任務下之 `CB-LE + ConfStateMachine` 跨日自校準與 STM32H753ZI 部署。Day-2 Post-Probe 在**完全開迴路**下只錄製一次原始 sEMG，以 **Trial 12 結束瞬間完全凍結之模型快照（同時凍結 `ld_add` 與 `cble_update_proto(Rest)`）** 對比凍結 Day-1 `Static` 及離線 **`Static + ~1 min 監督重校`**（來自 Day-2 Pre-Probe），並以**受試者內抽樣重播（`25/50/75/100%`）**檢驗因果劑量-反應。
+- **固定基礎設施層**：開局單次深度視覺校驗、固定 2-mode 共享自主與 5 層安全護欄在對照組與實驗組完全相同，不宣稱為主貢獻。
+- **明確排除（Out-of-Scope）**：不引入 EEG、眼動儀與 RL 策略學習；信心驅動動態仲裁與 STM32H753ZI Int8 1D-CNN/TCN Edge AI 對照組均與主線 `n=12` 實機實驗隔離。
 
 ---
 
@@ -57,44 +56,38 @@ flowchart LR
 
 | 路徑 | 內容說明 |
 | :--- | :--- |
-| `src/c/` | STM32H753 純 C99 核心（`features.c`、`riemann4.c` AIRM、`ldacal.c`、`rt_lda.c`、`decision.c`） |
-| `firmware/` | STM32CubeMX + CMake 韌體專案與逐位元重建腳本（[`firmware/README.md`](firmware/README.md)） |
-| `src/assist/` | 兩模式防撞控制（`modes.py`）、事後標註（`labeler.py`）、Gen3 7-DoF IK（`kin.py`）、真韌體閉迴路（`closed_loop_fw.py`），及探索原型（`grasp_pose.py`、`dual_rate_bench.py`） |
-| `src/pc/` | Windows 端工具：`TrignoBridge.cs`、`udp_tcp_relay.py`、`TaskScreen.cs`、`ExperimentPanel.cs` |
-| `src/pc/sim/` | ROS 2 / Gazebo：`assist_ros.py`（實機共用）、`kinova_trials.py`、`vision_depth_cluster_ros.py`、`llm_prior_node.py`、`imu_mouse_pad.py`、`make_world.py` |
-| `src/pc/s7_test/` | 上機前演練、故障注入與迴圈抖動檢查 |
-| `lab_kit/` | 實驗室 SOP（`SOP_自我測試.md`、`SOP_Kinova實機.md`、`實驗設計_Kinova實機.md`） |
-| `tools/` | `emg-iot/`（MQTT → TimescaleDB → Grafana 訊號品質監控）與 `local-monitor/`（只讀本地監看） |
-| `docs/` | 接手與續作指南、論文初稿（`docs/thesis/`）、文獻檢索（`docs/literature/`）、IRB 草稿（`docs/irb/`）、設計筆記與早期歷史文件（`docs/history/`） |
-| `report.md` & `results/` | 依時間序記錄之研究正本與原始數據（CSV / TXT） |
-| `docker/` | 科學分析容器 `rf-emg:latest`（Python 3.12、gcc、arm-none-eabi-gcc） |
+| `src/c/` | STM32H753 純 C99 核心（`cb_le.c/h`、`features.c`、`riemann4.c`、`ldacal.c`、`rt_lda.c`、`decision.c`） |
+| `firmware/` | STM32CubeMX + CMake 韌體專案（`s7_4ch_r21_k9`、`s7_4ch_r21_k9_rtos`、凍結 `s7_4ch_r20`、搶占壓力測試） |
+| `src/assist/` | `conf_sm.py`（物理確認狀態機 + `rejected_windows.jsonl` + 選配仲裁門檻）、`modes.py`、`kin.py`、`closed_loop_fw.py`、`verify_r21_closed_loop.py` |
+| `src/pc/` | `TrignoBridge.cs`、`protocol.py`、`udp_tcp_relay.py`、`run_probe_cues.py`（唯讀 Pre/Post-Probe 與 `posture_rest`） |
+| `src/pc/sim/` | `assist_ros.py`（實機共用）、`kinova_trials.py`、`vision_depth_cluster_ros.py`、`mujoco_r21_demo.py`（獨立 MuJoCo 展示） |
+| `src/r21_gate3_stats.py` | Gate-3 統計與安全報表套件（單尾 paired $t$ / Wilcoxon、隨機截距 LMM、Garwood Poisson CI、停機延遲、冷啟動、受試者內劑量-反應、`1-min` 重校對照） |
+| `lab_kit/` | 實機 SOP（[`SOP_Kinova_R21.md`](lab_kit/SOP_Kinova_R21.md)）、平面桌面場景（`tabletop_scene.json`）、Gazebo 實驗啟動腳本 |
+| `docs/` & `results/` | 問題定義（`docs/design/PROBLEM_DEFINITION_R21.md`）、預註冊文件（`results/tnsre_r21/`）、文獻追蹤（`docs/literature/`）、IRB 草稿 |
 
 ---
 
-## 快速開始（無硬體自測與互動試玩）
+## 快速開始（無硬體自測與 MuJoCo 展示）
 
 ```bash
 git clone git@github.com:momotoofurry/pppp.git ~/model-leaf && cd ~/model-leaf
 
-# 核心控制與回歸測試（僅需 Python 3 + NumPy）
+# 1. R21 狀態機、協議與 Gate-3 統計套件自測
+python3 src/assist/test_conf_sm.py
+python3 src/r21_gate3_stats.py --selftest
+
+# 2. 核心控制與回歸測試
 python3 src/assist/modes_test.py | tail -n 2
 python3 src/assist/modes_assist_test.py | tail -n 1
-python3 src/assist/labeler_test.py | tail -n 1
 python3 src/pc/sim/kinova_trials_test.py | tail -n 1
 
-# 2026-12 探索原型自測（需 OpenCV）
-python3 src/assist/dual_rate_bench.py --unit-test --trials 0
-python3 src/assist/grasp_pose.py --self-test
-python3 src/pc/sim/vision_depth_cluster_ros.py --self-test
-python3 src/pc/sim/llm_prior_node.py --self-test
-python3 src/pc/sim/imu_mouse_pad.py --self-test
+# 3. 獨立 MuJoCo Kinova Gen3 + Robotiq 2F-85 桌面閉迴路展示（需 mujoco + mujoco_menagerie）
+python3 src/pc/sim/mujoco_r21_demo.py --mode auto --headless
 ```
-
-**RViz 互動試玩（WSL2 ROS 2 Humble）**：終端機 1 跑 `bash src/pc/sim/gen3_sim.sh`，終端機 2 跑 `python3 src/pc/sim/assist_ros.py keys --scene 3obj --grip gripper --lock-rule intent`（鍵盤試玩），或加上 `board --dual-rate --imu-clutch` 搭配終端機 3 `python3 src/pc/sim/imu_mouse_pad.py` 試玩滑鼠模擬前臂 IMU 離合。
 
 ---
 
 ## 研究方法慣例
-- **判準先寫、再跑**：所有主結論皆先凍結預先登錄判準再跑數據；負面結果如實寫入 `report.md`。
-- **大小一律 `1 KB = 1024 B`**。
-- **歷史演進**：早期（`report.md` 第 1–34 節）重現並壓縮自我校正隨機森林（Jiang et al., 2024），外部驗證未見確認增益後轉為收縮 LDA＋事後任務標籤主線（第 35 節），並於 35.110–35.113 升級為 4-ch 對數振幅＋AIRM 黎曼切空間韌體 `s7_4ch_r20`。早期文件保留於 [`docs/history/`](docs/history/)。
+- **預註冊紀律**：所有主檢定判準先凍結再收案；負面結果（如 `CB-LE-Pseudo`）如實記錄於 `report.md` 與 `results/tnsre_r21/`。
+- **單位統一**：一律採 **`1 KB = 1024 B`**。
+- **演進脈絡**：早期隨機森林壓縮（`report.md` §1–34）→ 收縮 LDA＋事後標籤（§35）→ 4-ch AIRM 韌體 `s7_4ch_r20`（§35.110–35.113，現凍結為對照基準）→ 現行 **`CB-LE-Conf`（`s7_4ch_r21_k9`）**。

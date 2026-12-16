@@ -1,114 +1,73 @@
-# 系統架構（2026-11-25，板子 `rtl_task_s7f`）
+# 系統架構（2026-12-17，現行主線 `s7_4ch_r21_k9` / `CB-LE-Conf`）
 
-早期隨機森林路線的架構（2026-10-30，韌體 v2）在 [`docs/history/ARCHITECTURE_RF_v2.md`](docs/history/ARCHITECTURE_RF_v2.md)。數字的出處都在 `report.md`，括號內是節次。
+> 歷史架構紀錄：早期隨機森林（2026-10-30）見 [`docs/history/ARCHITECTURE_RF_v2.md`](docs/history/ARCHITECTURE_RF_v2.md)；`s7_4ch_r20` 凍結基準見 `report.md` §35.110–35.113。所有硬體記憶體單位一律採 **`1 KB = 1024 B`**。
 
-## 1. 資料流
+---
+
+## 1. 端到端資料流（`s7_4ch_r21_k9`）
 
 ```
- Delsys Trigno：4 顆 Avanti 貼在目標肌肉（伸指肌、屈指淺肌、橈側屈腕肌、尺側屈腕肌；slots 16:11:15:5），2 kHz
-        │  Trigno Control Utility（只有 Windows 版）：TCP 50040 指令、50041 EMG
+ Delsys Trigno Avanti：4 顆感測器於前臂近端 1/3 處 90° 等距環狀貼附
+ （Ch1 背側 0°、Ch2 橈側 90°、Ch3 腹側 180°、Ch4 尺側 270°，箭頭一律朝向手腕，2 kHz）
+        │  Trigno Control Utility（Windows）：TCP 50040 指令、50041 原始 EMG
         ▼
  Windows PC：TrignoBridge.exe（C#，src/pc/TrignoBridge.cs）
-        │  只轉送原始樣本：int16（0.25 µV）、每 10 ms 一包 → UART 921600（ST-LINK 虛擬 COM）
-        │  同時記錄 <名稱>_emg.csv、_mcu.csv（板子回傳）、_ops.csv（操作）
+        │  轉送原始 int16 樣本（0.25 µV，每 10 ms 一包）→ UART 921600（ST-LINK VCP）
+        │  同步記錄 <ID>_emg.csv、_mcu.csv、_ops.csv；--preset s7_r21
         ▼
- ┌──────────────── STM32H753（NUCLEO-H753ZI，480 MHz）：rt_lda.c ────────────────┐
- │ features.c   帶通 10–500 Hz；200 ms 視窗、每 100 ms 一個；每通道 10 個特徵 → 80 維 │
- │              （4 顆感測器時 ch5–8 是 ch1–4 的複本，35.97）                     │
- │ 每次配戴     提示校正（每個手勢 2 輪）→ 本次的 z-score（平均、SD）→ Q5.10       │
- │ ldacal.c     收縮 LDA：只存累加量（每類的和、筆數、外積和），OAS 收縮、Cholesky │
- │              → 可以跨天累積、不存樣本；更新是閉式解（板上約 4 ms）              │
- │ 出力閘門     活動量低於門檻（0.5，模式 2）就當休息                             │
- │ decision.c   S7 類別遮罩；同一手勢連續 k = 5 個視窗才送指令，休息只要 2 個     │
- │ 標籤         最近 256 個視窗的緩衝；收到 RTL_LABEL_RANGE（first, last, class） │
- │              就把那段視窗加進累加量、重解 LDA（35.83）                         │
- └───────────────────────────────────────────────────────────────────────────────┘
-        │  UART：指令事件（up / down / left / right / grip_open / grip_close / none=停）
-        │        report 3：每個視窗一個 PRED（心跳，deadman 用）
+ ┌────────── STM32H753ZI（NUCLEO-H753ZI, 480 MHz, 512 KB AXI SRAM）：s7_4ch_r21_k9 ──────────┐
+ │ 前端濾波     4-ch 10–500 Hz 4th-order Butterworth SOS + 60 Hz mains notch                 │
+ │ 窗格與特徵   200 ms（400 點）視窗 / 100 ms 步進；512-pt Hamming FFT；                      │
+ │              70-D AIRM-W + MB3-TS30-Iso（Day-1 鎖定寬頻白化矩陣 W + 3 頻帶 4×4 CSD 切空間）│
+ │ CB-LE 追蹤   cb_le.c：O(1) 記憶體類別平衡對數歐氏原型（4-band SPD = 1,120 B < 2 KB），     │
+ │              解決 65–85% Rest 主導與 10×–190× 能量落差；已見類別 < 3 時自動 Static fallback│
+ │ OAS-LDA      ldacal.c：閉式充分統計量增量更新 + OAS 收縮 + Cholesky；                      │
+ │              雙緩衝無鎖原子切換（整套韌體+緩衝 425.72 KB / 512 KB AXI SRAM）               │
+ │ 硬安全護欄   activity gate（Rest 強制歸零留在 MCU）、S7 latch（k_act=5, k_rest=2）、       │
+ │              RUN->LABEL 韌體護欄（RTL_EV_FIT = -4，防止執行期誤觸發重註冊）                │
+ │ 實測延遲     E2E 推論（N=300）：median 6.31 / P99 6.88 / max 6.98 ms；                     │
+ │              線上更新（N=4）：median 5.16 / max 5.23 ms（Gate-2 補 N>=100 DWT WCET）       │
+ └───────────────────────────────────────────────────────────────────────────────────────────┘
+        │  UART：PK_COMMAND（S7 指令）+ PK_PRED（100 ms 心跳：w, t, cls, acc, margin_x100, gated）
         ▼
- TrignoBridge --udp 50555,50556 --fwd-pred 1 → TaskScreen（50555）、udp_tcp_relay.py（50556）
-        │  udp_tcp_relay.py：UDP → TCP（WSL2 的 NAT 只轉 TCP）→ 127.0.0.1:50560
+ TrignoBridge --udp 50555,50556 --fwd-pred 1 → udp_tcp_relay.py（UDP → TCP 127.0.0.1:50560）
         ▼
- WSL（Ubuntu 22.04、ROS 2 Humble）：src/pc/sim/assist_ros.py board
-        │  modes.py   兩種模式：模式 1 在架子前方平面上下左右；停下 → 鎖定物體或架子 → 模式 2 前後
-        │  assist.py  模式 1 往可能的物體修正路徑；lock_rule intent：架子的意圖機率 ≥ 0.8 才立刻鎖
-        │  labeler.py 放下成功後，回頭把這段操作的視窗標成「其實想做的方向」→ range 標籤
-        │  kin.py     IK；安全：工作區邊界、deadman 0.5 s、追蹤誤差 > 4 cm 停住、起始移動限速
+ WSL2（Ubuntu 22.04, ROS 2 Humble）：src/pc/sim/assist_ros.py
+        │  開局前檢核  vision_depth_cluster_ros.py --verify-scene（單次核對桌面並存 scene_sha256 後退出；
+        │              閉迴路試行期間強制 vision_enabled: false，由 ros_audit_count 稽核）
+        │  桌面佈局    lab_kit/tabletop_scene.json（中央 6 物體 + 兩側對稱置放區，0 中繼架子穿越）
+        │  modes.py    固定兩模式共享自主（Mode 1 水平逼近 / Mode 2 抓放與退回）+ 5 層安全護欄
+        │              （工作空間邊界、0.5 s deadman、追蹤誤差保護、inter_trial_hold、reset force）
+        │  conf_sm.py  ConfStateMachine（物理接觸確認狀態機：1.5 s 反向撤銷隔離、anti-35.21 純度切分、
+        │              on_lowering_start 截斷靜止滲漏、永不回寫 Rest、每類上限 8 段、記錄 rejected_windows.jsonl）
         ▼
- ros2_kortex（JointTrajectoryController）→ Kinova Gen3 7 軸＋Robotiq 2F-85
-        ↑ 標籤回程：assist_ros → relay → TrignoBridge --task-udp 50559 → 板子
+ ros2_kortex（JointTrajectoryController）→ Kinova Gen3 7-DoF ＋ Robotiq 2F-85
+        ↑ 確認回寫：pick_confirmed / place_confirmed / retract_confirmed
+          → RTL_LABEL_RANGE(first_w, last_w, cls) → relay → TrignoBridge (--task-udp 50559) → STM32
 ```
 
-## 2. 手勢與指令（S7）
+---
 
-| 手勢 | 板子送出 | 模式 1 | 模式 2 |
-|---|---|---|---|
-| 手腕上翹 | up | 上 | 前進 |
-| 手腕下壓 | down | 下 | 後退（退回前方平面就回模式 1） |
-| 往拇指側偏 | left | 左 | 架子前方：回模式 1 |
-| 往小指側偏 | right | 右 | 同上 |
-| 握拳 | grip_close | 停 | 在鎖定的物體旁：夾 |
-| 張開 | grip_open | 停 | 在架子裡、位置合法：放 |
-| 放鬆 | none | 停；停在物體或架子前面 → 鎖定 | 停 |
+## 2. S7 手勢與指令對應（`S7_MASK = 0x1CF`）
 
-握拳和張開要加 `assist_ros.py --grip gripper`；預設是「放鬆 1 秒夾取或放下」。
+| 類別 ID | 手勢名稱 | 板端指令（`PK_COMMAND`） | Mode 1（水平對齊） | Mode 2（抓取／置放） |
+| :---: | :--- | :--- | :--- | :--- |
+| `0` | `WristExt`（伸腕） | `up` | 向上／遠離 | 退回 Mode 1 |
+| `1` | `WristFlex`（屈腕） | `down` | 向下／靠近 | 進場／下降 |
+| `2` | `RadialDev`（橈偏） | `left` | 向左移動 | — |
+| `3` | `UlnarDev`（尺偏） | `right` | 向右移動 | — |
+| `6` | `HandOpen`（張掌） | `grip_open` | — | 張開夾爪（觸發 `place_confirmed`） |
+| `7` | `Fist`（握拳） | `grip_close` | — | 閉合夾爪（非空抓檢查 → `pick_confirmed`） |
+| `8` | `Rest`（靜止） | `none` | 立即停止（MCU 硬閘） | 立即停止（MCU 硬閘） |
 
-## 3. 既然頭尾都在 PC，為什麼要在 MCU 上算？
+---
 
-這是最常被問的問題。答案分兩層：
+## 3. 驗證與評測管線
 
-- **MCU 是「獨立穿戴式運算節點」的原型**。真正給使用者的裝置不會帶一台 PC：感測器、MCU、電池在前臂上，只把幾個位元組的指令用無線送給輔助手臂。現在經過 PC，只因為 Trigno 基地台只有 USB 輸出；PC 端**不做任何肌電運算**（不算特徵、不分類、不更新模型），只轉送原始樣本，所以換成 ADC 直接取樣或無線模組時，MCU 上的程式不用改。
-- **要驗證的正是 MCU 的限制**：在 512 KB RAM、單精度浮點、沒有作業系統配置記憶體的條件下，能不能做到 (1) 確定性的即時分類（每 100 ms 一個視窗）、(2) 不存樣本的增量學習（只存累加量）、(3) 和 PC 參考逐位元相同。這三件事在 PC 上做不能證明什麼。
-
-轉送層有沒有造成危險的延遲抖動：
-- PC 送出完成一個視窗的封包 → 收到板子的結果：P50 6.70 ms、P95 7.20 ms、P99 7.38 ms；偶發的 10–25 ms 長尾在裸機版也有，最可能來自 Windows／USB（35.37）。
-- 控制層 relay 的來回時間 1.0 ms（35.85）。
-
-## 4. 2026-12 實作進展與探索性原型（區分已預先登錄主線 vs 實驗原型）
-
-### 4.1 已預先登錄並燒錄驗證之主線升級：`s7_4ch_r20`（`report.md` 35.110–35.113）
-- **原生 4 通道 50 維特徵**：整合 R16（40D 對數振幅 RMS/MAV/WL）＋ R20（`src/c/riemann4.c` 4×4 AIRM 黎曼幾何平均與 10D 切空間投影）＋ `RTL_HIST=600` 窗 seqlock 環狀緩衝＋ R19 60 Hz 防毒化閘門。
-- **實機量測**：Flash 34.05 KB、AXI RAM 305.87 KB；NUCLEO-H753ZI 2 kHz 實速重播 1,000/1,000 窗與 PC **100.000% 逐位元一致**，端到端分類中位延遲 **5.95 ms**（P99 6.76 ms），450 窗 AIRM＋LDA 擬合 **378.88 ms**（待擴充 `learn_task` stack 至 4 KB）。
-
-### 4.2 探索性原型（opt-in，待實機 Go/No-Go 與真人實驗驗證，非既有主線宣稱）
-1. **`RTL_ONLINE_R4=1` 編譯消融選項（預設關閉）**：於單位矩陣取切空間並扣 session 平均；因後方仍有 z-score，代數上等價於移除 AIRM 同餘對齊，**僅供與預先登錄 R20 做消融對照，不取代 R20**。
-2. **雙速語意先驗與衝突覆寫原型（`llm_prior_node.py`、`modes.py --dual-rate`）**：慢迴路 Gemini Structured JSON 先驗 × 快迴路信心門控對數先驗退火覆寫；目前僅經軟體與合成模擬器測試。
-3. **前臂 IMU 相對歸零離合原型（`modes.py ImuClutch`、`assist_ros.py --imu-clutch`、`imu_mouse_pad.py`）**：`udp_tcp_relay.py` 透明轉送 `imu,<pitch>,<yaw>`；實機待確認 Delsys Avanti `50044` 是否有 IMU 或改用實驗室 Xsens MTw，以及實錄 5 類同構手勢分離度。
-4. **免 AprilTag 腕部深度聚類與 3D PCA 躺姿姿態（`vision_depth_cluster_ros.py`、`grasp_pose.py`）**：於 Gazebo 完美深度與 Gen3 7-DoF IK 通過自測；實機僅適用不透明物件。
-- 指令本身需要連續 5 個視窗（約 0.5 s）才成立，所以毫秒等級的抖動不影響控制；停止只要 2 個視窗。
-- **還沒量**：從 EMG 樣本進 PC 到手臂開始動的完整端到端延遲分布（Windows 和 WSL 的時鐘不同步，不能直接相減，35.82；要用同一個時鐘的來回時間量）。
-
-**誠實的限制**：
-- EMG 仍經過 PC 轉送（Trigno 的限制），論文主張的「在 MCU 上」是解碼和校正學習。
-- **跨天累積還沒有存進 Flash**：現在的韌體不讀寫 Flash，累加量在斷電後就沒了；跨天累積的效果是用錄音離線重播驗證的。要做成真的裝置，需要第 5 節的持久化設計。
-
-## 4. 為什麼這樣設計（重點）
-
-- **收縮 LDA 而不是隨機森林或神經網路**：每次配戴只有幾秒的校正資料，又要在 MCU 上每天增量更新；在這個條件下，可更新的 MLP 沒有贏過 LDA（35.38–35.39），短時有標籤校正比免標籤自我校正有效（35.3、35.16）。
-- **PC 只轉送**：Trigno 基地台只有 USB 輸出，所以 EMG 要經過 PC；所有肌電運算都在 MCU 上，PC 端不算特徵、不分類。論文主張的「在 MCU 上」是解碼和校正學習，這個限制要寫清楚。
-- **兩種模式**：只有 4 個方向，沒有辦法同時控制 3 個軸；鎖定後由系統對準，使用者只需要前後（35.62–35.63）。
-- **意圖鎖定**：鎖錯大多是「經過的架子」；依移動方向算機率，只有很有把握才立刻鎖（35.88–35.89）。
-- **安全層**：deadman（心跳斷 0.5 s 就停）、封包遺失就停、工作區邊界、追蹤誤差保護（35.85、35.92）。
-
-## 5. 防護設計：已經有的、還沒做的
-
-| 狀況 | 現在的處理 | 狀態 |
-|---|---|---|
-| 協方差接近奇異、Cholesky 失敗 | `ld_fit` 回傳錯誤（包含 NaN 的情況，因為用 `!(v > 0)` 判斷），**整個模型保留上一版**（權重和馬氏距離用的因子）；退化資料（變異只剩捨入誤差）另外擋下 | 已做（`ldacal.c`，35.103 起因子也保留） |
-| 分類插進模型更新的中途（中斷或高優先 task 打斷 `ld_fit`） | 模型存兩份：更新寫在備用的那份，完成後一次切換索引；分類一律讀到完整的舊模型或完整的新模型 | 已做（35.103，PC 中斷插入測試 `src/check_ldacal_preempt.sh`；**板子上的 s7f 還是舊版**，下一版韌體才會有） |
-| 分類器出錯 | 手臂速度有上限、只有離散方向；工作區邊界；需要連續 5 個視窗才成立；停止只要 2 個 | 已做 |
-| 資料中斷 | 心跳斷 0.5 s（deadman）或封包遺失 → 停，之後要新的手勢才會再動 | 已做，故障注入測過（35.85） |
-| 手臂沒跟上指令（被擋、故障） | 追蹤誤差 > 4 cm 連續 5 步 → 停住，放鬆才繼續 | 已做（35.92） |
-| 感測器脫落（某通道全平） | 偏度、頻譜特徵會出現 0／0 = NaN；PC 分析用 `nan_to_num`，板子上的轉換結果依硬體而定 | **還沒做**：要在 `features.c` 明確把非有限值設為 0，並回報 |
-| 累加量存 Flash | 沒有存 | **還沒做**：建議用兩個 sector 輪流寫（斷電時至少有一份完整的）、每份加版本號和 CRC32、讀回時檢查 CRC 和數值範圍，不通過就退回只用當天的校正 |
-
-## 6. 模擬和測試的層級
-
-| 層級 | 用什麼 | 檔案 |
-|---|---|---|
-| 單元測試 | 純 Python | `src/assist/*_test.py`、`src/pc/sim/kinova_trials_test.py` |
-| C 和 PC 參考逐位元比對 | gcc 編 `src/c` 成 .so | `src/check_*.py` |
-| 閉迴路（真韌體＋錄好的 EMG＋模擬使用者） | `librtl9.so` | `src/assist/closed_loop_fw.py`、`closed_loop_paired.py` |
-| 手臂動力學 | Gazebo Classic＋Gen3＋2F-85 | `src/pc/sim/gen3_gazebo.sh`、`src/pc/s7_test/gz_*.sh` |
-| 實機介面 | `kortex_bringup use_fake_hardware:=true` | `src/pc/s7_test/kortex_mock.sh` |
-| 板子實測 | NUCLEO-H753ZI | `src/board_replay*.py`、`src/pc/s7_test/*.ps1` |
+1. **Pre/Post-Probe 開迴路評測**（`src/pc/run_probe_cues.py`）：
+   - 唯讀腳本（不開啟 serial/socket），僅錄製一次開迴路原始 EMG 與提示時間軸。
+   - Day-2 Post-Probe 採用 **Trial 12 結束瞬間完全凍結之模型快照（同時凍結 `ld_add` 與 `cble_update_proto(Rest)`）**，與凍結 Day-1 `Static` 及離線 `Static + ~1 min 監督重校`（取自 Day-2 Pre-Probe）在同一份原始檔上評測，排除人類學習與測試期 Rest 原型更新洩漏。
+2. **Gate-3 統計與安全套件**（`src/r21_gate3_stats.py`）：
+   - 固定主檢定（單尾 paired $t$ ＋ Wilcoxon 敏感度）、隨機截距 LMM（$t(n-1)$ 參考）、Garwood Poisson 95% CI（`FA/min` 與 `FA/1,000 s Rest`）、誤觸後停機延遲、冷啟動指標、受試者內抽樣重播劑量-反應（`25/50/75/100%`）。
+3. **獨立物理模擬展示**（`src/pc/sim/mujoco_r21_demo.py`）：
+   - 以原生 MuJoCo 3.17 `MjSpec`（`kinova_gen3` + `robotiq_2f85`）與 `mj_jacSite` 閉迴路 IK 串接真實 `ConfStateMachine`，支援 `--mode auto / keyboard / udp`，供無硬體預演與簡報展示。
