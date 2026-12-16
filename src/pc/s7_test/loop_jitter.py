@@ -1,7 +1,7 @@
 """Control-computer timing check (reports 35.92-35.93): a 100 Hz sleep loop for N s, on two clocks:
   real stop  : a monotonic-clock step > 0.1 s (the process / the VM really stopped)
   clock step : the wall clock (time.time) moved > 0.05 s more or less than the monotonic one (time sync stepping)
-90 s with neither (and a monotonic clock within 0.1 % of the raw hardware clock, 35.109) is required before the Kinova runs from this computer (SOP_Kinova實機.md 1.1).
+90 s with neither (and a monotonic clock within 0.1 % of the raw hardware clock, 35.109) is required before the Kinova runs from this computer (lab_kit/SOP_Kinova_R21.md 0.1).
 35.92: WSL2 showed 0.7-3.4 s gaps every ~30.7 s, measured on the wall clock only; 35.93: after a standby / resume
 none in 14 min on either clock. assist_ros.py times everything on the monotonic clock since 35.93.
   python3 src/pc/s7_test/loop_jitter.py [seconds]"""

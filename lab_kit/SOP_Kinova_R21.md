@@ -22,6 +22,7 @@
 3. **確認 repo 乾淨、建資料夾**（WSL）：
    ```bash
    git status --porcelain        # 必須沒有任何輸出
+   python3 src/pc/test_sop_commands.py   # 本手冊的指令與參數都還對得上程式：必須 ALL OK
    mkdir -p data/<ID>
    ```
    Windows 端同樣建 `data\<ID>\`。

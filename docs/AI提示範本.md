@@ -73,7 +73,7 @@
 ## 6. Kinova 實機當天
 
 ```
-今天要做 Kinova 實機，照 lab_kit/SOP_Kinova實機.md。
+今天要做 Kinova 實機，照 lab_kit/SOP_Kinova_R21.md。
 請先陪我做第 1 節的上機前檢查（loop_jitter 300、單元測試、假硬體測試），每一項告訴我通過條件和實際結果。
 實驗中請用 tools/local-monitor 即時監看 ~/kinova_k〔1〕，有 high 等級的警示就立刻告訴我。
 你只能讀紀錄、不能送指令給手臂；安全由協助者和急停負責。

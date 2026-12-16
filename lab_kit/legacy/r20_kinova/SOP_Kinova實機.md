@@ -111,7 +111,7 @@ ros2 launch kortex_bringup gen3.launch.py robot_ip:=<IP> gripper:=robotiq_2f_85 
 
 | # | 步驟 | 通過條件 | ☐ |
 |---|---|---|---|
-| 6.1 | 依 `SOP_自我測試.md` 戴感測器、校正 | 校正完成 | ☐ |
+| 6.1 | 依 `../selftest/SOP_自我測試.md` 戴感測器、校正 | 校正完成 | ☐ |
 | 6.2 | 橋接程式：`--firmware lda --classes 9 --preset s7 --fwd-pred 1 --udp 50556`＋`report 3`；relay：`udp_tcp_relay.py --udp 50556` | assist 印出「board connected」 | ☐ |
 | 6.3 | **deadman 測試**：手臂移動時關掉橋接程式 | 0.5 s 內停，之後不會自己再動 | ☐ |
 | 6.3b | **鎖定中斷線**（35.107）：鎖定一個物體、在模式 2 用 W 前進時，拔掉板子的 USB | 0.5 s 內停；插回、橋接程式重連後，**不做新手勢就不會動**；做新手勢後照模式 2 的規則動 | ☐ |

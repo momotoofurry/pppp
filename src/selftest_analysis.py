@@ -1,7 +1,7 @@
 """Self-test analysis (report 35.35): do task labels help LATER commands of the SAME donning when the gestures are
 interleaved? PC only, offline replay of the recorded raw EMG. Written and committed BEFORE the first recording.
 
-Recording (SELFTEST.md): per day, one donning. TrignoBridge.exe run --firmware lda (raw EMG -> <name>_emg.csv,
+Recording (lab_kit/legacy/selftest/SELFTEST.md): per day, one donning. TrignoBridge.exe run --firmware lda (raw EMG -> <name>_emg.csv,
 typed commands -> <name>_ops.csv); the cued pass is typed in the bridge: cal 0 ... cal 5 (4 s each; 2 s until 2026-11-16), calibrate;
 then TaskScreen --segments labelled,task,labelled,task,labelled --reps 2 --n 40 (-> <name>_task.csv):
   P0  labelled segment 1: every gesture twice, random order  (right after the cued pass)
@@ -10,7 +10,7 @@ then TaskScreen --segments labelled,task,labelled,task,labelled --reps 2 --n 40 
   T2  task segment 2: 40 cued commands
   P2  labelled segment 3
 Live, the board runs the cued-pass model only; all conditions below are computed offline from the same recording.
-Arm posture (SELFTEST.md, fixed with this rule): the cued pass and P0 with the forearm resting on the table (neutral);
+Arm posture (lab_kit/legacy/selftest/SELFTEST.md, fixed with this rule): the cued pass and P0 with the forearm resting on the table (neutral);
 T1, P1, T2, P2 in the postures of robot use (reaching forward / raised), changed every 10 trials or cues. Without
 this, one donning in one posture tends to sit at the ceiling (the synthetic dry run: 85-100 % right after the pass).
 

@@ -6,7 +6,7 @@ decision rule) runs once before the first real recording.
 
 Per participant p (1-3) and day d (1-2): the EMG of each scheduled gesture is a random stretch of a random trial of
 that grasp from participant{p}_day{d}_block1 (rows 0-7 = one electrode ring; grasp codes 1-6 -> Power Lateral Tripod
-Pointer Open Rest), rest periods from the rest grasp. Schedule as SELFTEST.md: 3 s rest; cued pass cal 0..5 (gesture
+Pointer Open Rest), rest periods from the rest grasp. Schedule as lab_kit/legacy/selftest/SELFTEST.md: 3 s rest; cued pass cal 0..5 (gesture
 4.5 s, rest 2 s), calibrate; TaskScreen labelled (2 x 6 cues, gap 3 s, cue 2 s, gesture from 0.4 s after cue_on to
 0.2 s after cue_off), task (40 trials, the target's gesture from 0.5 s to 2.5 s, trial_off at 2.2 s, rest 2.5 s),
 labelled, task, labelled. The user's reaction to the board's feedback is not modelled.

@@ -1,4 +1,4 @@
-"""Trial logger for the real-arm study (report 35.101; lab_kit/實驗設計_Kinova實機.md).
+"""Trial logger for the real-arm study (report 35.101; lab_kit/legacy/r20_kinova/實驗設計_Kinova實機.md; current: lab_kit/SOP_Kinova_R21.md).
 
   make: the balanced trial list of one day, written (and committed) BEFORE the session
     python3 src/pc/sim/kinova_trials.py make --scene crowded --n 24 --practice 2 --seed 101 --out trials_T00_k1.csv

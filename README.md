@@ -62,7 +62,7 @@ flowchart LR
 | `src/pc/` | `TrignoBridge.cs`、`protocol.py`、`udp_tcp_relay.py`、`run_probe_cues.py`（唯讀 Pre/Post-Probe 與 `posture_rest`） |
 | `src/pc/sim/` | `assist_ros.py`（實機共用）、`kinova_trials.py`、`vision_depth_cluster_ros.py`、`mujoco_r21_demo.py`（獨立 MuJoCo 展示） |
 | `src/r21_gate3_stats.py` | Gate-3 統計與安全報表套件（單尾 paired $t$ / Wilcoxon、隨機截距 LMM、Garwood Poisson CI、停機延遲、冷啟動、受試者內劑量-反應、`1-min` 重校對照） |
-| `lab_kit/` | 實機 SOP（[`SOP_Kinova_R21.md`](lab_kit/SOP_Kinova_R21.md)）、平面桌面場景（`tabletop_scene.json`）、Gazebo 實驗啟動腳本 |
+| `lab_kit/` | 實機 SOP（[`SOP_Kinova_R21.md`](lab_kit/SOP_Kinova_R21.md)）、平面桌面場景（`tabletop_scene.json`）、Gazebo 實驗啟動腳本；舊流程（自我測試、R20 Kinova）在 `lab_kit/legacy/` |
 | `docs/` & `results/` | 問題定義（`docs/design/PROBLEM_DEFINITION_R21.md`）、預註冊文件（`results/tnsre_r21/`）、文獻追蹤（`docs/literature/`）、IRB 草稿 |
 
 ---
