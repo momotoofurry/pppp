@@ -192,26 +192,56 @@ def evaluate_cohort(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         "static_fallback_pct_mean": round(float(np.mean(fb_pct)), 2) if fb_pct else None,
     }
 
-    # 5. Infrastructure-yield dose-response (confirmed windows vs Post-Probe gain)
+    # 5. Within-subject offline subsampling dose-response (25% / 50% / 75% / 100%) + yield counts
     yields = np.array([int(r.get("confirmed_windows_total", 0)) for r in records], dtype=float)
-    if n >= 3 and np.std(yields) > 0 and np.std(diffs) > 0:
-        pr, pp = stats.pearsonr(yields, diffs)
-        sr, sp = stats.spearmanr(yields, diffs)
+    frac_keys = ("25", "50", "75", "100")
+    ws_curves: Dict[str, List[float]] = {k: [] for k in frac_keys}
+    for r in records:
+        dr = r.get("dose_response_ba_pp")
+        if isinstance(dr, dict) and all(k in dr for k in frac_keys):
+            for k in frac_keys:
+                ws_curves[k].append(float(dr[k]))
+    if ws_curves["100"]:
+        arr25 = np.array(ws_curves["25"], dtype=float)
+        arr100 = np.array(ws_curves["100"], dtype=float)
+        d_100_25 = arr100 - arr25
+        t_dr = stats.ttest_rel(arr100, arr25, alternative="greater") if len(d_100_25) >= 2 else None
         dose_response = {
+            "type": "within_subject_subsampling_replay",
+            "n_subjects_with_curve": len(arr100),
             "mean_confirmed_windows": round(float(np.mean(yields)), 1),
             "min_confirmed_windows": int(np.min(yields)),
             "max_confirmed_windows": int(np.max(yields)),
-            "pearson_r": round(float(pr), 4),
-            "pearson_p": round(float(pp), 6),
-            "spearman_rho": round(float(sr), 4),
-            "spearman_p": round(float(sp), 6),
+            "mean_ba_by_pct_pp": {k: round(float(np.mean(ws_curves[k])), 2) for k in frac_keys},
+            "gain_100_vs_25_pp": round(float(np.mean(d_100_25)), 2),
+            "p_100_gt_25_one_sided": round(float(t_dr.pvalue), 6) if t_dr is not None else None,
         }
     else:
         dose_response = {
+            "type": "yield_counts_only",
             "mean_confirmed_windows": round(float(np.mean(yields)), 1),
-            "pearson_r": None,
-            "spearman_rho": None,
+            "min_confirmed_windows": int(np.min(yields)),
+            "max_confirmed_windows": int(np.max(yields)),
         }
+
+    # 6. Practical comparator: Coupled vs Static + ~1 min Pre-Probe Supervised Recalibration
+    recal_pairs = [
+        (float(r["coupled_ba_pp"]), float(r["recalib_1min_ba_pp"]))
+        for r in records if "recalib_1min_ba_pp" in r
+    ]
+    if recal_pairs:
+        c_arr = np.array([p[0] for p in recal_pairs], dtype=float)
+        rc_arr = np.array([p[1] for p in recal_pairs], dtype=float)
+        rc_diff = c_arr - rc_arr
+        rc_lo, rc_hi = bootstrap_mean_ci(rc_diff, alpha=0.05)
+        recalib_1min_cmp = {
+            "n_subjects": len(recal_pairs),
+            "recalib_1min_mean_pp": round(float(np.mean(rc_arr)), 2),
+            "coupled_minus_recalib_1min_pp": round(float(np.mean(rc_diff)), 2),
+            "bootstrap_95ci_pp": [round(rc_lo, 2), round(rc_hi, 2)],
+        }
+    else:
+        recalib_1min_cmp = {"n_subjects": 0}
 
     return {
         "n_subjects": n,
@@ -244,7 +274,8 @@ def evaluate_cohort(records: List[Dict[str, Any]]) -> Dict[str, Any]:
             "conf_sm_rejection_rate": round(rej_rate, 4),
         },
         "cold_start": cold_start_summary,
-        "yield_dose_response": dose_response,
+        "within_subject_dose_response": dose_response,
+        "recalib_1min_comparator": recalib_1min_cmp,
         "t1_overall_pass": bool(efficacy_pass and safety_pass),
     }
 
@@ -269,6 +300,13 @@ def run_selftest() -> None:
             "confirmed_segments": int(rng.integers(28, 48)),
             "rejected_segments": int(rng.integers(6, 18)),
             "confirmed_windows_total": confirmed_w,
+            "recalib_1min_ba_pp": round(base + gain - 0.3 + float(rng.normal(0.0, 0.8)), 2),
+            "dose_response_ba_pp": {
+                "25": round(base + 0.30 * gain, 2),
+                "50": round(base + 0.62 * gain, 2),
+                "75": round(base + 0.86 * gain, 2),
+                "100": round(base + gain, 2),
+            },
             "cold_start_ba_pp": round(base - 1.2, 2),
             "cold_start_fa_per_min": round(float(rng.uniform(0.0, 0.8)), 2),
             "static_fallback_pct": round(float(rng.uniform(3.0, 12.0)), 2),
@@ -279,7 +317,8 @@ def run_selftest() -> None:
     assert res["mixed_effects_sensitivity"]["converged"] is True
     assert res["safety_report"]["stop_after_fa_latency"]["median_ms"] is not None
     assert 0.0 < res["safety_report"]["conf_sm_rejection_rate"] < 1.0
-    assert res["yield_dose_response"]["pearson_r"] is not None
+    assert res["within_subject_dose_response"]["gain_100_vs_25_pp"] > 0.0
+    assert res["recalib_1min_comparator"]["n_subjects"] == 12
     # Explicit k=0 Garwood CI check (must not return NaN)
     r0, lo0, hi0 = poisson_rate_ci(0, 60.0)
     assert r0 == 0.0 and lo0 == 0.0 and math.isfinite(hi0) and hi0 > 0.0
