@@ -67,6 +67,8 @@ def main():
         if m and 'csc.exe' not in cmd:
             n_exe += 1
             rel = EXE_SRC[m.group(1)]
+            if m.group(1) == 'TrignoBridge.exe' and m.group(2).lstrip().startswith('run'):
+                check('TrignoBridge run has --slots (board uses ch1-4 only)', '--slots' in m.group(2))
             src = read(rel)
             for fl in flags(m.group(2)):
                 name = fl[2:]

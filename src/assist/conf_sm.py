@@ -77,7 +77,7 @@ class ConfConfig:
     max_age_windows: int = 200       # 20.0 s host age gate (5.6 s margin inside RTL_HIST=256)
     inflight_timeout_win: int = 100  # 10.0 s timeout to release un-acked in-flight cap slots
     expired_flag_thr: float = 0.20   # flag session if expired rate > 20%
-    cble_min_seen: int = 3           # matches CBLE_MIN_SEEN in src/c/cb_le.h
+    cble_min_seen: int = 7           # all 7 Day-1 S7 classes (cb_le.c day1_mask, CORRECTION 2026-12-17)
     step_s: float = 0.1              # 100 ms window step
     pred_hist_max: int = 800         # local PK_PRED lookup ring
     max_alpha_for_writeback: Optional[float] = None  # optional arbitration-aware gate (None = disabled)

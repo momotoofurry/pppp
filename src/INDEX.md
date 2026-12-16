@@ -6,7 +6,7 @@
 - **R21 主線**：檔名含 `r21`，或在 `README.md`、`ARCHITECTURE.md`、`docs/design/PROBLEM_DEFINITION_R21.md`、`results/tnsre_r21/*.md`、`lab_kit/SOP_Kinova_R21.md` 中被提到，以及它們的測試檔與 `.c` 對應的 `.h`。
 - **R21 依賴的模組**：主線程式 import（遞移）的模組與其測試，例如 `profile_guard.py`、`scenes.py` 與部分早期分析模組；刪掉或改動會影響主線。
 - **歷史／其他**：早期隨機森林、收縮 LDA、S7／R20 自我測試、模擬與探索腳本；保留供重現 `report.md` 的結果。
-- 共 345 個檔案：R21 主線 53、R21 依賴 37、歷史／其他 255。同一資料夾內依最後修改日期由新到舊。
+- 共 347 個檔案：R21 主線 55、R21 依賴 37、歷史／其他 255。同一資料夾內依最後修改日期由新到舊。
 
 ## R21 主線
 
@@ -15,6 +15,8 @@
 | 檔案 | 最後修改 | 說明（檔頭第一行） |
 | :--- | :---: | :--- |
 | `r21_gate3_stats.py` | 2026-12-17 | Gate-3 / R22 Statistical & Safety Evaluation Suite (PREREG_GATE3_DRAFT v0.3). |
+| `r21_score_session.py` | 2026-12-17 | PREREG_GATE3 T1 scoring of ONE subject: Day-1 + Day-2 lab files -> the per-subject T1 record (Static vs Cou... |
+| `test_r21_score_session.py` | 2026-12-17 | src/r21_score_session.py: window rules on a synthetic clock, then the whole chain on the author's real 11/23 |
 | `r21_coupled_2x2_ablation.py` | 2026-12-13 | Mechanistic 2x2 Coupled Ablation + CB-LE-Pseudo Comparison (Phase 2: A2 / B2). |
 | `board_replay_s7_r21.py` | 2026-12-10 | PREREG_R21 2 kHz Real-Time STM32H753ZI Board Replay & Timing Verification (s7_4ch_r21_k9, 70-D CB-LE). |
 | `check_cble_c.py` | 2026-12-10 | PREREG_R21 PC C-vs-Python Numerical Tolerance & Decision Agreement Verification. |

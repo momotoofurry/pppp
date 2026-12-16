@@ -137,6 +137,31 @@ def check_mcu(rep, path, label):
     rep('PASS' if not bad else 'WARN', f'{label} MCU error counters', ', '.join(f'{k}={v:g}' for k, v in bad.items()))
 
 
+def ops_slots(path):
+    """'<ms>,note slots 16:11:15:5:16:11:15:5 -> ch 1-8,1' written by TrignoBridge run; None when absent"""
+    if not path:
+        return None
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            i = line.find('note slots ')
+            if i >= 0:
+                return line[i + len('note slots '):].split(' ->')[0].strip()
+    return None
+
+
+def check_slots(rep, ops_path, label, want=None):
+    """board uses ch1-4 = the first four --slots; Day 2 must map the same sensors as Day 1"""
+    sl = ops_slots(ops_path)
+    if sl is None:
+        rep('WARN', f'{label} TCU slots not found in ops.csv', 'cannot confirm which sensors fed ch1-4')
+        return None
+    if want is not None and sl != want:
+        rep('FAIL', f'{label} TCU slots {sl} differ from Day 1 {want}', 'ch1-4 come from other sensors than Day 1')
+    else:
+        rep('PASS', f'{label} TCU slots {sl}' + (' (same as Day 1)' if want else ''))
+    return sl
+
+
 def load_json(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
@@ -147,6 +172,7 @@ def day1(rep, a, dirs):
     st = check_emg(rep, find(dirs, f'{nm}_emg.csv'), 'Day 1')
     check_mcu(rep, find(dirs, f'{nm}_mcu.csv'), 'Day 1')
     rep('PASS' if find(dirs, f'{nm}_ops.csv') else 'WARN', f'{nm}_ops.csv present')
+    check_slots(rep, find(dirs, f'{nm}_ops.csv'), 'Day 1')
     tp = find(dirs, f'{nm}_task.csv')
     if not tp:
         rep('FAIL', f'{nm}_task.csv missing: Day 2 cannot reload the model (TaskScreen, SOP 2.3)')
@@ -181,6 +207,7 @@ def day2(rep, a, dirs):
         rep('PASS' if m is True else 'FAIL', f'Day-2 reload matches Day 1: {m}')
     st = check_emg(rep, find(dirs, f'{nm}_emg.csv'), 'Day 2')
     check_mcu(rep, find(dirs, f'{nm}_mcu.csv'), 'Day 2')
+    check_slots(rep, find(dirs, f'{nm}_ops.csv'), 'Day 2', ops_slots(find(dirs, f'{a.id}_d1_{a.cond}_ops.csv')))
     rep('PASS' if find(dirs, f'{nm}_rtt.csv') else 'WARN', f'{nm}_rtt.csv present')
     for mode, reps_, rest_min in (('pre', 1, 120.0), ('post', 3, 180.0)):
         p = find(dirs, f'{nm}_{mode}_task.csv')

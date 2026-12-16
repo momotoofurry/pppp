@@ -215,6 +215,7 @@ void cble_reset_protos(cble_state_t *st, int n_classes)
     st->seen_classes = 0;
     st->use_online = 0;
     st->keep_b0_identity = 0;
+    st->day1_mask = 0;
     memset(st->proto_n, 0, sizeof st->proto_n);
     memset(st->proto_log, 0, sizeof st->proto_log);
     memset(st->proto_mu, 0, sizeof st->proto_mu);
@@ -259,14 +260,21 @@ static void compute_balanced_refs_into(const cble_state_t *st, float out_inv[CBL
 static void recompute_balanced_ref(cble_state_t *st)
 {
     int seen = 0;
+    uint32_t mask = 0;
     for (int c = 0; c < st->n_classes; c++)
-        if (st->proto_n[c] > 0)
+        if (st->proto_n[c] > 0) {
             seen++;
+            mask |= 1u << c;
+        }
     st->seen_classes = (uint8_t)seen;
     const uint32_t next_idx = (st->active_idx ^ 1u) & 1u;
     cble_active_t *dst = &st->active[next_idx];
 
-    if (seen < CBLE_MIN_SEEN) {
+    /* CORRECTION 2026-12-17: a balanced reference over a subset of the Day-1 classes is not comparable with the
+     * Day-1 reference (all classes) and, in the S3 closed loop on 4 real channels, collapsed the decoder after 3
+     * classes. Stay on Static until every Day-1 class has an online prototype. */
+    const int incomplete = st->day1_mask ? ((mask & st->day1_mask) != st->day1_mask) : (seen < CBLE_MIN_SEEN);
+    if (incomplete) {
         st->use_online = 0;
         memcpy(dst, &st->static_snap, sizeof *dst);
         publish_snapshot(st, next_idx);
@@ -343,6 +351,10 @@ void cble_freeze_static_and_reset_target(cble_state_t *st,
             seen++;
     if (seen > 0)
         compute_balanced_refs_into(st, st->static_snap.ref_inv_sqrt, seen);
+    st->day1_mask = 0;
+    for (int c = 0; c < st->n_classes; c++)
+        if (st->proto_n[c] > 0)
+            st->day1_mask |= 1u << c;
     memcpy(st->static_snap.mu, static_mu, sizeof st->static_snap.mu);
     memcpy(st->static_snap.inv_sd, static_inv_sd, sizeof st->static_snap.inv_sd);
     memcpy(st->static_snap.inv_disp, static_inv_disp, sizeof st->static_snap.inv_disp);

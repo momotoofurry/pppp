@@ -254,7 +254,7 @@ def run_online_method(
                 P_spd[m][ci] = val.copy() if P_spd[m][ci] is None else (1.0 - eta) * P_spd[m][ci] + eta * val
 
             seen = [j for j in range(K) if P_cnt[j] > 0]
-            if len(seen) >= 3:
+            if len(seen) >= K:  # CORRECTION 2026-12-17: all Day-1 classes (was >= 3)
                 Rinv = [log_eucl_inv_sqrt([P_spd[m][j] for j in seen]) for m in range(4)]
 
             Fl_t = B.log_amp_40(B.extract_f40_only(np.einsum('ij,njt->nit', Rinv[0], segs_u)))
@@ -268,7 +268,7 @@ def run_online_method(
                 ])
                 db = float(np.sqrt(np.mean(np.sum(ts_b ** 2, 1)) / 10.0))
                 P_disp[b][ci] = db if P_disp[b][ci] is None else (1.0 - eta) * P_disp[b][ci] + eta * db
-            if len(seen) >= 3:
+            if len(seen) >= K:  # CORRECTION 2026-12-17: all Day-1 classes (was >= 3)
                 mus = np.stack([P_mu[j] for j in seen], axis=0)
                 mu = mus.mean(0)
                 sd = np.sqrt(np.maximum(np.mean([P_v[j] for j in seen], axis=0) + mus.var(0), 1e-10))

@@ -82,7 +82,7 @@ def run(sid, day, win, wsl):
 def day1_folder(d, **kw):
     emg(os.path.join(d, 'T99_d1_S_emg.csv'), kw.get('emg_s', 200), kw.get('flat'))
     mcu(os.path.join(d, 'T99_d1_S_mcu.csv'))
-    open(os.path.join(d, 'T99_d1_S_ops.csv'), 'w').write('x\n')
+    open(os.path.join(d, 'T99_d1_S_ops.csv'), 'w').write('1796191785669.4,note slots 16:11:15:5:16:11:15:5 -> ch 1-8,1\n')
     task_d1(os.path.join(d, 'T99_d1_S_task.csv'), kw.get('reps', 3))
     if kw.get('enroll', True):
         json.dump({'live_lock_w': 88, 'live_gate_thr_nV': 1234, 'live_fingerprint_windows': 300,
@@ -93,6 +93,8 @@ def day2_folders(win, wsl, **kw):
     emg(os.path.join(win, 'T99_d2_emg.csv'), 560)
     mcu(os.path.join(win, 'T99_d2_mcu.csv'))
     open(os.path.join(win, 'T99_d2_rtt.csv'), 'w').write('x\n')
+    open(os.path.join(win, 'T99_d1_S_ops.csv'), 'w').write('1,note slots 16:11:15:5:16:11:15:5 -> ch 1-8,1\n')
+    open(os.path.join(win, 'T99_d2_ops.csv'), 'w').write(f"1,note slots {kw.get('slots2', '16:11:15:5:16:11:15:5')} -> ch 1-8,1\n")
     json.dump({'matches_day1': kw.get('match', True)}, open(os.path.join(win, 'T99_d2_reload.json'), 'w'))
     probe(os.path.join(win, 'T99_d2_pre_task.csv'), 1, 120)
     probe(os.path.join(win, 'T99_d2_post_task.csv'), 3, kw.get('post_rest', 180))
@@ -140,6 +142,7 @@ def main():
     case('Day 2 only 10 scored trials', 2, False, 'scored trials 10/12', n_trials=10)
     case('Day 2 dirty git in manifest', 2, False, 'dirty=True', dirty=True)
     case('Day 2 rejected windows not written', 2, False, 'not written', rejected=False)
+    case('Day 2 slots differ from Day 1', 2, False, 'differ from Day 1', slots2='1-8')
     print('POSTCHECK ALL OK' if ok else 'POSTCHECK FAILED')
     sys.exit(0 if ok else 1)
 

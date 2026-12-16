@@ -65,10 +65,13 @@ def test_never_rest_and_short_grip_survives():
     assert (by_cls[2].first_w, by_cls[2].last_w) == (102, 107)
     # grip_close: 128..132 -> head=1, tail=1 -> 129..131 (3 windows)
     assert (by_cls[7].first_w, by_cls[7].last_w) == (129, 131)
-    # Verify MCU ack updates seen_classes: Rest(gated) + left + grip_close = 3 -> exits Static fallback
+    # Verify MCU ack updates seen_classes: Rest(gated) + left + grip_close = 3 classes. CORRECTION 2026-12-17:
+    # CB-LE stays on the Day-1 Static reference until all 7 Day-1 classes have an online prototype
     assert sm.is_static_fallback() is True
     for r in out:
         sm.on_mcu_range_ack(r.n_clean_est, w_ack=w + 1, task_us=5100)
+    assert sm.is_static_fallback() is True
+    sm._seen_active_mcu.update({0, 1, 3, 6})        # up, down, right, grip_open confirmed later -> 7 classes
     assert sm.is_static_fallback() is False
     print('[PASS] test_never_rest_and_short_grip_survives')
 

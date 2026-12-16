@@ -1,5 +1,7 @@
 # PREREG_R21 Embedded Firmware Architecture & Verification Datasheet
 
+> **2026-12-17 更正**：12/10 的 R21 腳本把 EMG 檔的 frame 計數器當成通道 1、漏掉第 4 顆感測器。本文中 T00 的準確率／FA（如 `82.37%`、`+4.27 pp`、2×2 消融、S3 閉迴路模擬）與板子回放 `298/300` 已被取代，新數字與影響見 [CORRECTION_2026-12-17_EMG_COLUMNS.md](../../results/tnsre_r21/CORRECTION_2026-12-17_EMG_COLUMNS.md)。
+
 **Target Platform:** NUCLEO-H753ZI (STM32H753ZIT6, ARM Cortex-M7 @ 480 MHz, I/D-Cache ON, Hardware FPU `vfma.f32`, 2 MiB Flash, 512 KiB AXI SRAM, 128 KiB DTCM)  
 **Toolchain & Policy:** `arm-none-eabi-gcc 14.3.1` (`-Os -g`), **100% static allocation** (zero `malloc`/heap), `1 KiB = 1024 B` throughout.  
 **Verification Harness:** `bash firmware/run_r21_torture_suite.sh` (all figures below measured directly from `blink.map`, `arm-none-eabi-size`, ASan/UBSan preemption tests, and live STM32H753ZI hardware logs).

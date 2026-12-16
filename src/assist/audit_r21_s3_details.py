@@ -30,13 +30,20 @@ NAME2C = {n: i for i, n in enumerate(NAMES)}
 FS, WIN, STEP, FPP = 2000.0, 400, 200, PR.FRAMES_PER_PACKET
 
 
+def _emg_ch1_col(path):
+    """bridge EMG CSV is 'unix_ms,frame,ch1_V..ch8_V': ch1 is column 2 (2026-12-17 fix: 1:9 read the frame counter)"""
+    with open(path, encoding='utf-8') as f:
+        hdr = f.readline().strip().split(',')
+    return hdr.index('ch1_V') if 'ch1_V' in hdr else (2 if len(hdr) > 1 and hdr[1] == 'frame' else 1)
+
+
 def audit_day1_min_core(lib):
     print('=== AUDIT #9: Day-1 T00_d1_S & T00_d1_G min_core survival (ZERO Day-2 data) ===')
     for day in ('T00_d1_S', 'T00_d1_G'):
         d_dir = os.path.join('/mnt/d/selftest_data/T00', day)
         arr = np.loadtxt(os.path.join(d_dir, f'{day}_emg.csv'), delimiter=',', skiprows=1, dtype=np.float64)
         t0 = float(arr[0, 0])
-        q8 = np.clip(np.round(arr[:, 1:9] / PR.LSB_VOLT), -32768, 32767).astype(np.int16)
+        q8 = np.clip(np.round(arr[:, _emg_ch1_col(os.path.join(d_dir, f'{day}_emg.csv')):][:, :8] / PR.LSB_VOLT), -32768, 32767).astype(np.int16)
         seg_idx, first_lab_end = 0, 0
         with open(os.path.join(d_dir, f'{day}_task.csv'), encoding='utf-8') as f:
             for r in csv.DictReader(f):

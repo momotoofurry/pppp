@@ -77,13 +77,20 @@ def build_r21_so():
     return lib
 
 
+def _emg_ch1_col(path):
+    """bridge EMG CSV is 'unix_ms,frame,ch1_V..ch8_V': ch1 is column 2 (2026-12-17 fix: 1:9 read the frame counter)"""
+    with open(path, encoding='utf-8') as f:
+        hdr = f.readline().strip().split(',')
+    return hdr.index('ch1_V') if 'ch1_V' in hdr else (2 if len(hdr) > 1 and hdr[1] == 'frame' else 1)
+
+
 def load_day_segments(day_dir, day_name):
     """Load raw int16 EMG and active/rest stretches + held-out probe cues (pure csv + numpy)."""
     emg_path = os.path.join(day_dir, f'{day_name}_emg.csv')
     task_path = os.path.join(day_dir, f'{day_name}_task.csv')
     arr = np.loadtxt(emg_path, delimiter=',', skiprows=1, dtype=np.float64)
     t0 = float(arr[0, 0])
-    q8 = np.clip(np.round(arr[:, 1:9] / PR.LSB_VOLT), -32768, 32767).astype(np.int16)
+    q8 = np.clip(np.round(arr[:, _emg_ch1_col(emg_path):][:, :8] / PR.LSB_VOLT), -32768, 32767).astype(np.int16)
 
     # Collect active cue blocks (labelled segs 2..end for live pool + last labelled seg for post-probe)
     # and rest blocks from rest_on..rest_off
@@ -340,12 +347,16 @@ def main():
 
     assert r_conf['rest_sent'] == 0, 'Rest class must NEVER be sent'
     assert r_conf['ev_range_expired'] == 0, f'Expected 0 MCU RTL_EV_RANGE=-1, got {r_conf["ev_range_expired"]}'
-    assert r_conf['csm_diag']['seen_classes_est'] >= 3, f'CB-LE-Conf never exited Static fallback: {r_conf["csm_diag"]}'
+    assert r_conf['csm_diag']['seen_classes_est'] >= 7, f'CB-LE-Conf never exited Static fallback: {r_conf["csm_diag"]}'
 
     print('[2/3] Static    :', json.dumps({k: v for k, v in r_static.items() if k != 'csm_diag'}))
     print('[3/3] CB-LE-Conf:', json.dumps({k: v for k, v in r_conf.items() if k != 'csm_diag'}))
     print('      PREREG §2.4 diag:', json.dumps(r_conf['csm_diag']))
     print(f'      Post-Probe Active BA diff (CB-LE-Conf - Static) = {r_conf["post_probe_act_ba_pct"] - r_static["post_probe_act_ba_pct"]:+.2f} pp')
+    # CORRECTION 2026-12-17: the pipeline checks above passed while CB-LE-Conf collapsed (0/12, -18 pp); guard the effect
+    diff = r_conf['post_probe_act_ba_pct'] - r_static['post_probe_act_ba_pct']
+    assert diff >= -5.0, f'CB-LE-Conf harms Post-Probe Active BA by {diff:+.2f} pp (> 5 pp)'
+    assert r_conf['success'] >= r_static['success'] - 2, f'CB-LE-Conf success {r_conf["success"]} vs Static {r_static["success"]}'
     print('S3 REAL-EMG CLOSED-LOOP ALL OK')
 
 

@@ -11,7 +11,7 @@
 #endif
 #define CBLE_BANDS 4
 #define CBLE_ETA_MIN 0.15
-#define CBLE_MIN_SEEN 3
+#define CBLE_MIN_SEEN 3   /* only when no Day-1 class set is known (day1_mask == 0) */
 
 /* Immutable active inference snapshot published atomically via double buffer active[active_idx]. */
 typedef struct {
@@ -27,6 +27,8 @@ typedef struct {
     uint8_t use_online;
     uint8_t keep_b0_identity;            /* 1-phase Day-1 fallback: keep band-0 W_bb = I online */
     uint32_t jacobi_max_sweeps_hit;      /* diagnostic counter: sweeps reaching 32 limit (expected 0) */
+    uint32_t day1_mask;                  /* CORRECTION 2026-12-17: classes with a Day-1 prototype; the online
+                                          * reference is used only once every one of them has an online one */
     uint32_t proto_n[CBLE_MAX_CLASSES];
     double proto_log[CBLE_MAX_CLASSES][CBLE_BANDS][10]; /* per-class Log-SPD upper-tri prototypes */
     float proto_mu[CBLE_MAX_CLASSES][40];               /* per-class Log-40D mean */
@@ -37,7 +39,7 @@ typedef struct {
     cble_active_t active[2];
     volatile uint32_t active_idx;
 
-    /* Frozen Day-1 Static fallback snapshot (used while seen_classes < CBLE_MIN_SEEN) */
+    /* Frozen Day-1 Static fallback snapshot (used until the online class set covers day1_mask) */
     cble_active_t static_snap;
 } cble_state_t;
 

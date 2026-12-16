@@ -43,11 +43,19 @@ REST_I = C2I[REST_CLS]
 WIN, STEP, FS = 400, 200, 2000.0
 
 
+def _emg_ch1_col(path):
+    """bridge EMG CSV is 'unix_ms,frame,ch1_V..ch8_V': ch1 is column 2 (2026-12-17 fix: 1:9 read the frame counter)"""
+    with open(path, encoding='utf-8') as f:
+        hdr = f.readline().strip().split(',')
+    return hdr.index('ch1_V') if 'ch1_V' in hdr else (2 if len(hdr) > 1 and hdr[1] == 'frame' else 1)
+
+
 def load_t00_day(root, day):
     folder = os.path.join(root, day)
     arr = np.loadtxt(os.path.join(folder, f'{day}_emg.csv'), delimiter=',', skiprows=1, dtype=np.float64)
     t0 = float(arr[0, 0])
-    X4 = arr[:, 1:5].T  # 4 target muscles (ch 0..3)
+    c1 = _emg_ch1_col(os.path.join(folder, f'{day}_emg.csv'))
+    X4 = arr[:, c1:c1 + 4].T  # 4 target muscles (ch1..ch4)
     Xf = sosfilt(B.SOS, X4, axis=1)
     nw = (Xf.shape[1] - WIN) // STEP + 1
 
@@ -329,7 +337,7 @@ def main():
                 P_spd[m][ci] = val.copy() if P_spd[m][ci] is None else (1 - eta) * P_spd[m][ci] + eta * val
 
             seen = [j for j in range(K) if P_cnt[j] > 0]
-            if len(seen) >= 3:
+            if len(seen) >= K:  # CORRECTION 2026-12-17: all Day-1 classes (was >= 3)
                 if is_le:
                     Rinv = [log_eucl_inv_sqrt([P_spd[m][j] for j in seen]) for m in range(4)]
                 else:
@@ -343,7 +351,7 @@ def main():
                 ts_b = np.array([sym_log_floor(Ri @ py_reg4(C) @ Ri)[B.UPPER_I, B.UPPER_J] * B.UPPER_W for C in Cb3_t[b]])
                 db = float(np.sqrt(np.mean(np.sum(ts_b ** 2, 1)) / 10.0))
                 P_disp[b][ci] = db if P_disp[b][ci] is None else (1 - eta) * P_disp[b][ci] + eta * db
-            if len(seen) >= 3:
+            if len(seen) >= K:  # CORRECTION 2026-12-17: all Day-1 classes (was >= 3)
                 mus = np.stack([P_mu[j] for j in seen], axis=0)
                 mu = mus.mean(0)
                 sd = np.sqrt(np.maximum(np.mean([P_v[j] for j in seen], axis=0) + mus.var(0), 1e-10))

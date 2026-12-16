@@ -1,5 +1,7 @@
 # 碩士論文問題定義與系統藍圖（教授定案討論頁）
 
+> **2026-12-17 更正**：12/10 的 R21 腳本把 EMG 檔的 frame 計數器當成通道 1、漏掉第 4 顆感測器。本文中 T00 的準確率／FA（如 `82.37%`、`+4.27 pp`、2×2 消融、S3 閉迴路模擬）與板子回放 `298/300` 已被取代，新數字與影響見 [CORRECTION_2026-12-17_EMG_COLUMNS.md](../../results/tnsre_r21/CORRECTION_2026-12-17_EMG_COLUMNS.md)。
+
 - **日期**：2026-12-17（v0.4 歸因防火牆、凍結 Post-Probe 與硬即時口徑定案） ｜ **目標畢業時程**：2028 年 6 月（約 18 個月）
 - **中文暫定題目**：**微控制器上之跨日肌電自適應解碼與機械臂共享控制**
 - **英文論文題目**：*Robot-Confirmed Self-Calibration for Cross-Day sEMG Decoding on a Microcontroller*

@@ -53,6 +53,13 @@ def ctl(enc, sub, payload=b''):
     return enc.packet(PR.CONTROL, bytes([sub]) + payload)
 
 
+def _emg_ch1_col(path):
+    """bridge EMG CSV is 'unix_ms,frame,ch1_V..ch8_V': ch1 is column 2 (2026-12-17 fix: 1:9 read the frame counter)"""
+    with open(path, encoding='utf-8') as f:
+        hdr = f.readline().strip().split(',')
+    return hdr.index('ch1_V') if 'ch1_V' in hdr else (2 if len(hdr) > 1 and hdr[1] == 'frame' else 1)
+
+
 def load_t00_emg_and_cal(root, day):
     """Pure-CSV loader for T00_d1_S_emg.csv and T00_d1_S_task.csv (zero pandas dependency)."""
     folder = os.path.join(root, day)
@@ -63,7 +70,7 @@ def load_t00_emg_and_cal(root, day):
     # Columns: unix_ms, ch0..ch7 (or similar)
     arr = np.loadtxt(emg_path, delimiter=',', skiprows=1, dtype=np.float64)
     t0_ms = float(arr[0, 0])
-    X8 = arr[:, 1:9]  # 8 channels in Volts
+    X8 = arr[:, _emg_ch1_col(emg_path):][:, :8]  # ch1..ch8 in Volts
     nw = (len(X8) - WIN) // STEP + 1
 
     # Parse labelled calibration blocks from _task.csv

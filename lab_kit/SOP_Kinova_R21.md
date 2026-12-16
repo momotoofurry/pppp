@@ -1,6 +1,6 @@
 # Kinova Gen3 + STM32H753ZI 跨日閉迴路實機操作手冊（R21 精簡實戰版）
 
-> 對應韌體：`s7_4ch_r21_k9` @ `0180a05`（Bare-metal `blink.bin` `39,672 B`、MD5 `0b037979...`；FreeRTOS 選配 `s7_4ch_r21_k9_rtos` `46,356 B`、MD5 `a82349f9...`；含 RUN 模式拒收標籤防護 `4ebd462`，2026-12-17 燒錄並以 2 kHz 回放重驗）。`PREREG_R21_ADDENDUM` 記錄的 `21a2d7a6...`（`5608f95`、`39,632 B`）是 12/10 舊版，不要燒。  
+> 對應韌體：`s7_4ch_r21_k9` ＋ 2026-12-17 全類別對齊修正（Bare-metal `blink.bin` `39,712 B`、MD5 `0fcdeefb...`，見 [CORRECTION_2026-12-17_EMG_COLUMNS.md](../results/tnsre_r21/CORRECTION_2026-12-17_EMG_COLUMNS.md) §2.5）。**板上若仍是 `0b037979...`（12/17 前的 3 類即對齊版）`preflight_win.ps1` 會擋下：先重燒再做實驗。**`PREREG_R21_ADDENDUM` 的 `21a2d7a6...` 是 12/10 舊版，不要燒。  
 > 對應設定檔：[t1_r21.yaml](../src/assist/profiles/t1_r21.yaml)（`scene` = 平面桌面場景檔＋`scene_sha256` 鎖定、90 s 單題限時、`--grip gripper --grip-check --lock-rule intent`）  
 > 安全總原則：**急停一直在協助者手邊；每一步過關再進下一步；任何異常立即急停。**
 
@@ -37,6 +37,11 @@
    ```bash
    python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 12 --practice 2 --seed <YYYYMMDD> --out data/<ID>/trials_<ID>_d2.csv
    ```
+6. **確認 4 顆感測器的 TCU slot，寫成 `<SLOTS>`**（每天都做；Trigno Control Utility 開著、4 顆貼好並開機，**不必接 STM32**）：
+   ```powershell
+   .\build\pc\TrignoBridge.exe check --tcu 127.0.0.1 --seconds 20 --out D:\r21_data\<ID>\<ID>_slot_check.csv
+   ```
+   > 錄製的 20 s 內**依序**用力做：腕背伸（Ch1 背側）、橈偏（Ch2 橈側）、握拳（Ch3 腹側）、尺偏（Ch4 尺側），各約 3 s。列表中 RMS 明顯大的 4 個 slot 就是這 4 顆；依 Ch1→Ch4 的貼附位置排好，寫兩次，用冒號連起來，就是 `<SLOTS>`（例：T00 為 `16:11:15:5:16:11:15:5`）。**板子只用 Ch1–Ch4**：不加 `--slots` 時預設是 slot 1–8，感測器不在 slot 1–4 的話板子收到的是空通道。Day 2 必須用與 Day 1 **完全相同**的 `<SLOTS>`（寫進手寫紀錄；`postcheck.py` 會比對）。
 
 ---
 
@@ -79,7 +84,7 @@
 1. 於前臂近端 1/3 處，以 **90° 等距環狀貼附 4 顆 Delsys Avanti**（Ch1 背側 0°、Ch2 橈側／拇指側 90°、Ch3 腹側 180°、Ch4 尺側／小指側 270°；箭頭一律朝手腕，不刻意尋找單一肌腹，與預鎖定 `[0, 2, 4, 6]` 對稱環狀子集一致；記錄鬆緊帶記號與 slots）。
 2. **啟動 Windows `TrignoBridge.exe`（錄製用）**（`--preset s7_r21` 會自動先發 `RTL_FORGET`，再設定 `0x1CF`、`gate 50 2`、`reject 0 0 5 2`、`report 3`）：
    ```powershell
-   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv D:\r21_data\<ID>\<ID>_d1_S_emg.csv --mcu-csv D:\r21_data\<ID>\<ID>_d1_S_mcu.csv --ops-csv D:\r21_data\<ID>\<ID>_d1_S_ops.csv
+   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --slots <SLOTS> --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv D:\r21_data\<ID>\<ID>_d1_S_emg.csv --mcu-csv D:\r21_data\<ID>\<ID>_d1_S_mcu.csv --ops-csv D:\r21_data\<ID>\<ID>_d1_S_ops.csv
    ```
 3. **註冊提示段（約 2.5 分鐘）**：另開 PowerShell，啟動提示畫面，按空白鍵開始。7 個 S7 手勢 × 3 輪，每個提示 4 s：
    ```powershell
@@ -92,7 +97,7 @@
    ```
    > 通過條件：印出 `[LIVE RELOAD OK]`（兩次 `FIT = 0`，且兩次的 `lock_w`、`gate_thr` 相同）。`<ID>_d1_enroll.json` 是 Day-2 的比對基準，務必保存。  
    > 選配離線核對（WSL，需 gcc）：`python3 src/pc/day2_reload.py --day-dir /mnt/d/r21_data/<ID> --day-name <ID>_d1_S`。
-5. **熟悉練習（3–4 次取放，不計分）**：重新開橋接，但**不加 `--preset`**（加了會清掉剛寫入的模型），檔名改 `_d1_P`；然後照 §3.5 的指令操作手臂，檔名中的 `d2` 一律改為 `d1`，試驗清單用：
+5. **熟悉練習（3–4 次取放，不計分）**：重新開橋接（同樣加 `--slots <SLOTS>`），但**不加 `--preset`**（加了會清掉剛寫入的模型），檔名改 `_d1_P`；然後照 §3.5 的指令操作手臂，檔名中的 `d2` 一律改為 `d1`，試驗清單用：
    ```bash
    python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 0 --practice 4 --seed <YYYYMMDD> --out data/<ID>/trials_<ID>_d1.csv
    ```
@@ -115,7 +120,7 @@
    > 通過條件：`[LIVE RELOAD OK]` **且** `[MATCHES DAY 1]`，即 `lock_w`、`gate_thr`、10 s 指紋視窗數與指紋 SHA-256 都和 Day 1 完全相同。腳本最後一次是 `RTL_FORGET` 後的乾淨重載，所以 `proto_n[REST] == 0`。出現 `RELOAD MISMATCH` 就**停止實驗**，先查韌體 MD5 與檔案。
 3. **啟動 Windows 橋接與中繼**（**不加 `--preset`**，不重新註冊，只串流）：
    ```powershell
-   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv D:\r21_data\<ID>\<ID>_d2_emg.csv --mcu-csv D:\r21_data\<ID>\<ID>_d2_mcu.csv --ops-csv D:\r21_data\<ID>\<ID>_d2_ops.csv
+   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --slots <SLOTS> --firmware lda --classes 9 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv D:\r21_data\<ID>\<ID>_d2_emg.csv --mcu-csv D:\r21_data\<ID>\<ID>_d2_mcu.csv --ops-csv D:\r21_data\<ID>\<ID>_d2_ops.csv
    ```
    ```powershell
    python src\pc\udp_tcp_relay.py --udp 50556 --task 50559 --rtt D:\r21_data\<ID>\<ID>_d2_rtt.csv
