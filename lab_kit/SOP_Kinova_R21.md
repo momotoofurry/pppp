@@ -1,6 +1,6 @@
 # Kinova Gen3 + STM32H753ZI 跨日閉迴路實機操作手冊（R21 精簡實戰版）
 
-> 對應韌體：`s7_4ch_r21_k9`（Bare-metal MD5 `21a2d7a6...`；FreeRTOS 選配 `s7_4ch_r21_k9_rtos` MD5 `e955296e...`）  
+> 對應韌體：`s7_4ch_r21_k9` @ `0180a05`（Bare-metal `blink.bin` `39,672 B`、MD5 `0b037979...`；FreeRTOS 選配 `s7_4ch_r21_k9_rtos` `46,356 B`、MD5 `a82349f9...`；含 RUN 模式拒收標籤防護 `4ebd462`，2026-12-17 燒錄並以 2 kHz 回放重驗）。`PREREG_R21_ADDENDUM` 記錄的 `21a2d7a6...`（`5608f95`、`39,632 B`）是 12/10 舊版，不要燒。  
 > 對應設定檔：[t1_r21.yaml](../src/assist/profiles/t1_r21.yaml)（`scene` = 平面桌面場景檔＋`scene_sha256` 鎖定、90 s 單題限時、`--grip gripper --grip-check --lock-rule intent`）  
 > 安全總原則：**急停一直在協助者手邊；每一步過關再進下一步；任何異常立即急停。**
 
