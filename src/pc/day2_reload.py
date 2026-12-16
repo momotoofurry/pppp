@@ -43,13 +43,25 @@ NAME2C = {n: i for i, n in enumerate(PR.GESTURES9)}
 CFILES = ['cb_le.c', 'decision.c', 'features.c', 'ldacal.c', 'protocol.c', 'riemann4.c', 'rt_lda.c']
 
 
+def emg_ch1_col(emg_path: str) -> int:
+    """Column of ch1 in a bridge EMG CSV. TrignoBridge writes 'unix_ms,frame,ch1_V..ch8_V': ch1 is column 2, not 1
+    (2026-12-17: column 1 is the frame counter; reading 1:9 fed the board the counter as channel 1 and dropped ch4)."""
+    with open(emg_path, encoding='utf-8') as f:
+        hdr = f.readline().strip().split(',')
+    if 'ch1_V' in hdr:
+        return hdr.index('ch1_V')
+    if len(hdr) > 1 and hdr[1] == 'frame':
+        return 2
+    return 1
+
+
 def load_day1_enrollment_and_clip(day_dir: str, day_name: str, clip_s: float = 10.0) -> Dict[str, object]:
     """Extract Day-1 Phase-1 blocks (1st rep/class), Phase-2 blocks (remaining cal reps), and 10 s fingerprint clip."""
     emg_path = os.path.join(day_dir, f'{day_name}_emg.csv')
     task_path = os.path.join(day_dir, f'{day_name}_task.csv')
     arr = np.loadtxt(emg_path, delimiter=',', skiprows=1, dtype=np.float64)
     t0 = float(arr[0, 0])
-    X8 = arr[:, 1:9]
+    X8 = arr[:, emg_ch1_col(emg_path):][:, :8]
     q8 = np.clip(np.round(X8 / PR.LSB_VOLT), -32768, 32767).astype(np.int16)
 
     cal_blocks: List[Tuple[int, int, int]] = []

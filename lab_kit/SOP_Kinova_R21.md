@@ -6,7 +6,7 @@
 
 **路徑慣例（全篇適用）**
 - WSL 每個終端機開啟後**先 `cd ~/model-leaf`**（repo 根目錄）；Windows 端 PowerShell 先 `cd \\wsl.localhost\Ubuntu-22.04\home\momo1234\model-leaf`（同一個 repo，`.exe` 與 `.py` 都從這裡執行）。
-- 紀錄檔分兩處：**Windows 端（EMG、MCU、TaskScreen、重載 JSON）寫本機硬碟 `D:\r21_data\<ID>\`**（WSL 內看到的是 `/mnt/d/r21_data/<ID>/`），WSL 端（機械臂、試驗、Probe）寫 **`data/<ID>/`**。`data/` 已列入 `.gitignore`；WSL 檔案若寫在別處，`--profile t1_r21` 會因「工作目錄有未提交檔案」拒絕啟動。
+- 紀錄檔分兩處：**Windows 端（EMG、MCU、TaskScreen、Pre/Post-Probe、重載 JSON）寫本機硬碟 `D:\r21_data\<ID>\`**（WSL 內看到的是 `/mnt/d/r21_data/<ID>/`），WSL 端（機械臂、試驗）寫 **`data/<ID>/`**。`data/` 已列入 `.gitignore`；WSL 檔案若寫在別處，`--profile t1_r21` 會因「工作目錄有未提交檔案」拒絕啟動。
 - `<ID>` 為受試者代碼（如 `T01`，絕不用真名）。
 
 ---
@@ -121,9 +121,10 @@
    python src\pc\udp_tcp_relay.py --udp 50556 --task 50559 --rtt D:\r21_data\<ID>\<ID>_d2_rtt.csv
    ```
 4. **Pre-Probe（漂移基準，約 2.7 min；不開機械臂，全程零 `cal`、零標籤）**：唯讀提示腳本，6 個主動手勢各 1 次（`4.0 s` 提示＋`2.5 s` 間隔）＋`2.0 min` **純桌面靜止**（絕勿在 `TrignoBridge` 鍵入 `cal`）：
-   ```bash
-   python3 src/pc/run_probe_cues.py --mode pre --out data/<ID>/<ID>_d2_pre_task.csv
+   ```powershell
+   python src\pc\run_probe_cues.py --mode pre --out D:\r21_data\<ID>\<ID>_d2_pre_task.csv
    ```
+   > **Probe 一律在 Windows 跑**：提示時間要和 EMG 用同一個時鐘（TrignoBridge 的 Windows 時鐘）。在 WSL 跑的話，兩邊時鐘沒有對齊，評分時提示段會錯位。
 5. **Live `CB-LE-Conf` 實機閉迴路取放（約 13 min：2 題不計分暖身＋12 題計分；每 6 題休息 60 s）**：
    - **WSL 終端機 2（機械臂控制）**：
      ```bash
@@ -151,16 +152,22 @@
      - `18` 個主動手勢提示（6 類 × 3 次，每次 `4.0 s` 提示＋`2.5 s` 間隔，約 `2.0 min`）。
      - **`3.0 min` 純桌面靜止**（`rest_on`/`rest_off`，T1 共同主要安全指標）：前臂平放桌面完全放鬆，**嚴禁手臂抬舉或改變姿勢**。
      - **`1.0 min` 標準化手臂姿態干擾**（4 個姿態各 `15 s`：手肘彎曲／掌心朝下／掌心朝上／抬高 15 cm；記錄為 `posture_rest_on`/`posture_rest_off`）。只用於次要穩健度分析，**絕不計入 T1 主靜止**。要略過就加 `--posture-sec 0`，總長變為約 `5.0 min`。
-     ```bash
-     python3 src/pc/run_probe_cues.py --mode post --out data/<ID>/<ID>_d2_post_task.csv
+     ```powershell
+     python src\pc\run_probe_cues.py --mode post --out D:\r21_data\<ID>\<ID>_d2_post_task.csv
      ```
-   - 實驗後，以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型（`<ID>_d1_S`），完成配對主對照與 2×2 消融分析。
+   - 實驗後，以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型（`<ID>_d1_S`），完成配對主對照與 2×2 消融分析（T1 評分見第 8 步）。
 7. **收尾（3 min）**：
    ```bash
    python3 tools/postcheck.py --id <ID> --day 2
    ```
    > 必須 `COMPLETE`：重載與 Day 1 一致、EMG 涵蓋 Pre/Post-Probe、Post-Probe 18 個提示＋3 min 靜止、12 題計分都有結果、manifest 乾淨（無 `dirty`、無排練旗標、ROS 稽核無錯）、被拒段落檔已寫出。  
    填寫 NASA-TLX；備份 Windows `D:\r21_data\<ID>\` 與 WSL `data/<ID>/` 兩個資料夾（含 `manifest.json`、`_d1_enroll.json`、`_d2_reload.json`）。
+
+8. **T1 評分（WSL，約 5 min；收尾後即可跑）**：
+   ```bash
+   python3 src/r21_score_session.py --id <ID>
+   ```
+   > 必須 `VALID`。在韌體的 C 程式庫重建 Day-1 模型並凍結（`Static`），和板上即時預測（`Coupled`）在同一份 Day-2 EMG 上評分，寫出 `data/<ID>/<ID>_t1_score.json`（其中 `gate3_record` 直接給 `r21_gate3_stats.py --input` 用）。先檢查：重建的模型和 `_d1_enroll.json` 相同、Pre-Probe 板上與 C 程式庫逐窗一致（應 ≥ 99.9 %）、提示段的 EMG 能量明顯高於靜止段（提示時間對得上）。Day 1 若重錄成 `_d1_T`，加 `--cond T`。
 
 **每天手寫紀錄（程式不會記）**：環狀貼附記號與 slots（Day 2 另記與 Day 1 的偏差）、Day 1／Day 2 實際開始時間（間隔 ≥ 24 h）、`preflight_win.ps1` 印出的韌體 MD5、每次急停／`f` 強制退回／異常的時間與原因、任何重錄（例如 `--cond T`）。
 

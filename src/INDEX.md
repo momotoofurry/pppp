@@ -28,8 +28,8 @@
 
 | 檔案 | 最後修改 | 說明（檔頭第一行） |
 | :--- | :---: | :--- |
-| `conf_sm.py` | 2026-12-16 | Segment-level Confirmed Robot Hindsight (Conf) State Machine for PREREG_R21 (CB-LE-Conf). |
-| `test_conf_sm.py` | 2026-12-16 | S1 Go/No-Go property & unit tests for src/assist/conf_sm.py. |
+| `conf_sm.py` | 2026-12-17 | Segment-level Confirmed Robot Hindsight (Conf) State Machine for PREREG_R21 (CB-LE-Conf). |
+| `test_conf_sm.py` | 2026-12-17 | S1 Go/No-Go property & unit tests for src/assist/conf_sm.py. |
 | `audit_r21_s3_details.py` | 2026-12-10 | Claude Review Audits #7 & #9: |
 | `closed_loop_fw.py` | 2026-12-10 | Closed-loop pick-and-place with the REAL firmware and hindsight labels (report 35.83): the simulated user of |
 | `verify_r21_closed_loop.py` | 2026-12-10 | Stage S3 Go/No-Go Closed-Loop Real-EMG Verification (s7_4ch_r21_k9 + conf_sm + ModeAssist crowded12). |
@@ -87,10 +87,10 @@
 
 | 檔案 | 最後修改 | 說明（檔頭第一行） |
 | :--- | :---: | :--- |
+| `assist_ros.py` | 2026-12-17 | Assist demo on the simulated Gen3 in RViz (report 35.57): wrist-direction commands + assist.py drive the arm. |
 | `kinova_trials.py` | 2026-12-17 | Trial logger for the real-arm study (report 35.101; lab_kit/legacy/r20_kinova/實驗設計_Kinova實機.md; current: la... |
 | `kinova_trials_test.py` | 2026-12-17 | 35.101: kinova_trials.py logic without ROS: a scripted fake assist_ros answers the resets and plays task ev... |
 | `mujoco_r21_demo.py` | 2026-12-16 | MuJoCo R21 sEMG Shared-Autonomy Tabletop Demo (Kinova Gen3 7-DoF + Robotiq 2F-85). |
-| `assist_ros.py` | 2026-12-13 | Assist demo on the simulated Gen3 in RViz (report 35.57): wrist-direction commands + assist.py drive the arm. |
 | `vision_depth_cluster_ros.py` | 2026-12-11 | Tag-free wrist RGB-D pure-depth object pose publisher for Kinova Gen3 shared autonomy. |
 
 ## R21 依賴的模組
