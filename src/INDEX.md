@@ -14,27 +14,27 @@
 
 | 檔案 | 最後修改 | 說明（檔頭第一行） |
 | :--- | :---: | :--- |
+| `board_replay_s7_r21.py` | 2026-12-17 | PREREG_R21 2 kHz Real-Time STM32H753ZI Board Replay & Timing Verification (s7_4ch_r21_k9, 70-D CB-LE). |
+| `r21_coupled_2x2_ablation.py` | 2026-12-17 | Mechanistic 2x2 Coupled Ablation + CB-LE-Pseudo Comparison (Phase 2: A2 / B2). |
 | `r21_gate3_stats.py` | 2026-12-17 | Gate-3 / R22 Statistical & Safety Evaluation Suite (PREREG_GATE3_DRAFT v0.3). |
 | `r21_score_session.py` | 2026-12-17 | PREREG_GATE3 T1 scoring of ONE subject: Day-1 + Day-2 lab files -> the per-subject T1 record (Static vs Cou... |
+| `r21_t00_eval.py` | 2026-12-17 | PREREG_R21 Engineering Validation on Real 4-Muscle Continuous Stream: T00_d1_S -> T00_d2_S. |
 | `test_r21_score_session.py` | 2026-12-17 | src/r21_score_session.py: window rules on a synthetic clock, then the whole chain on the author's real 11/23 |
-| `r21_coupled_2x2_ablation.py` | 2026-12-13 | Mechanistic 2x2 Coupled Ablation + CB-LE-Pseudo Comparison (Phase 2: A2 / B2). |
-| `board_replay_s7_r21.py` | 2026-12-10 | PREREG_R21 2 kHz Real-Time STM32H753ZI Board Replay & Timing Verification (s7_4ch_r21_k9, 70-D CB-LE). |
 | `check_cble_c.py` | 2026-12-10 | PREREG_R21 PC C-vs-Python Numerical Tolerance & Decision Agreement Verification. |
 | `dev_cb_ora_diag.py` | 2026-12-10 | DEV-ONLY Diagnostic Suite (Claude Opus 5.5 Round-2 Requirements) on GrabMyo (N=43) & DB6 (N=10). |
 | `dev_cb_ora_pilot.py` | 2026-12-10 | DEV-ONLY Exploratory Pilot on GrabMyo (N=43, Days 1/8/29, 4-ch [0,2,4,6], G7). |
 | `r21_kyranou_eval.py` | 2026-12-10 | PREREG_R21 Section 3.1 Pre-Locked External Consistency Check: Kyranou (N=8, Sci Data 2025). |
-| `r21_t00_eval.py` | 2026-12-10 | PREREG_R21 Engineering Validation on Real 4-Muscle Continuous Stream: T00_d1_S -> T00_d2_S. |
 | `tnsre_algo_bench.py` | 2026-12-10 | IEEE TNSRE MCU-Deployable Cross-Day 4-ch sEMG Algorithm Benchmark. |
 
 ### `src/assist/`
 
 | 檔案 | 最後修改 | 說明（檔頭第一行） |
 | :--- | :---: | :--- |
+| `audit_r21_s3_details.py` | 2026-12-17 | Claude Review Audits #7 & #9: |
 | `conf_sm.py` | 2026-12-17 | Segment-level Confirmed Robot Hindsight (Conf) State Machine for PREREG_R21 (CB-LE-Conf). |
 | `test_conf_sm.py` | 2026-12-17 | S1 Go/No-Go property & unit tests for src/assist/conf_sm.py. |
-| `audit_r21_s3_details.py` | 2026-12-10 | Claude Review Audits #7 & #9: |
+| `verify_r21_closed_loop.py` | 2026-12-17 | Stage S3 Go/No-Go Closed-Loop Real-EMG Verification (s7_4ch_r21_k9 + conf_sm + ModeAssist crowded12). |
 | `closed_loop_fw.py` | 2026-12-10 | Closed-loop pick-and-place with the REAL firmware and hindsight labels (report 35.83): the simulated user of |
-| `verify_r21_closed_loop.py` | 2026-12-10 | Stage S3 Go/No-Go Closed-Loop Real-EMG Verification (s7_4ch_r21_k9 + conf_sm + ModeAssist crowded12). |
 | `modes.py` | 2026-12-09 | Two-mode control for continuous pick-and-place with 4 wrist directions (report 35.63, 2026-11-19). |
 | `kin.py` | 2026-11-28 | Kinova Gen3 7-DoF kinematics from the URDF that ros2_kortex ships (kortex_description/robots/gen3_2f85.urdf; |
 | `modes_test.py` | 2026-11-25 | Scripted scenario for modes.py (report 35.63): every step checks the mode / phase it should be in, and the ... |
@@ -46,11 +46,11 @@
 
 | 檔案 | 最後修改 | 說明（檔頭第一行） |
 | :--- | :---: | :--- |
+| `cb_le.c` | 2026-12-17 | PREREG_R21 (+ Addendum): Class-Balanced Log-Euclidean Online Alignment (CB-LE) implementation. See cb_le.h. |
+| `cb_le.h` | 2026-12-17 | PREREG_R21 (+ Addendum): Class-Balanced Log-Euclidean Online Alignment (CB-LE) for 4-ch MCU sEMG. |
 | `app_rt_lda.c` | 2026-12-13 | LDA main line on the board (exploratory, report 35.14; NOT the frozen firmware): rt_lda.c on the HAL board ... |
 | `app_rt_rtos.c` | 2026-12-13 | LDA main line on FreeRTOS (report 35.36; exploratory, NOT the frozen firmware): rt_lda.c on the HAL board l... |
 | `rt_lda.c` | 2026-12-13 | Real-time loop of the LDA main line. See rt_lda.h. |
-| `cb_le.c` | 2026-12-10 | PREREG_R21 (+ Addendum): Class-Balanced Log-Euclidean Online Alignment (CB-LE) implementation. See cb_le.h. |
-| `cb_le.h` | 2026-12-10 | PREREG_R21 (+ Addendum): Class-Balanced Log-Euclidean Online Alignment (CB-LE) for 4-ch MCU sEMG. |
 | `cble_preempt_test.c` | 2026-12-10 | Preemption / Torn-Read & Session-Reset Test for PREREG_R21 CB-LE (cb_le.c). |
 | `decision.c` | 2026-12-10 | Low-confidence rejection + k-window agreement. See decision.h. |
 | `features.c` | 2026-12-10 | Streaming EMG feature extraction, float32, static memory only. See features.h. |

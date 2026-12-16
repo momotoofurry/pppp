@@ -63,7 +63,10 @@ fi
 if command -v gcc >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
   echo ""
   echo "[2/3] Cross-ISA FMA Parity Check on Real T00 Windows (s7_4ch_r21_k9)"
-  REPLAY_DIR="$REPO/build/board_replay_s7_r21"
+  # board capture to compare with: the full-class-set firmware (0fcdeefb, 2026-12-17) unless R21_REPLAY_DIR is set;
+  # build/board_replay_s7_r21 is the 12/10 capture of the 3-class-rule firmware and no longer matches src/c
+  REPLAY_DIR="${R21_REPLAY_DIR:-$REPO/build/board_replay_s7_r21_fullset}"
+  [ -d "$REPLAY_DIR" ] || REPLAY_DIR="$REPO/build/board_replay_s7_r21"
   if [ ! -f "$REPLAY_DIR/stream.bin" ] || [ ! -f "$REPLAY_DIR/schedule.csv" ]; then
     if [ -d "/mnt/d/selftest_data/T00/T00_d1_S" ]; then
       echo "  Generating compact T00_d1_S replay stream..."

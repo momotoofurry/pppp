@@ -125,9 +125,13 @@ the Day-1 Static reference until every class that has a Day-1 prototype also has
 | `check_cble_c.py` | C vs Python 1232/1232 windows (100 %); `cble_state` 6,384 B |
 | `cble_preempt_test.c`, `ldacal_preempt_test.c` (torture suite 1/3) | ALL OK, 0 torn reads |
 | Torture suite 2/3 vs the 12/10 board capture | differs (239/300) **by design**: the HEAD sources still match that capture 300/300 bit for bit, so the only difference is the rule; needs a new board capture after reflashing |
-| ARM build `s7_4ch_r21_k9` | `39,712 B` (+40 B), MD5 `0fcdeefbb5421b99687c55f41b124013`; **not flashed** (board still runs `0b037979...`) |
+| ARM build `s7_4ch_r21_k9` | `39,712 B` (+40 B), MD5 `0fcdeefbb5421b99687c55f41b124013`; flashed 2026-12-17 (verified, read back identical; previous bank-1 image backed up) |
+| 2 kHz board replay (same `--compact --run-windows 300` stream, md5 `42c8834b...`), 2 runs | LOCK_W 88, FIT 0 (34.19 ms), RANGE 21x4, TASK_US 5.14-5.15 ms, stack 2,560 B, CRC 0, OVF 0; E2E median 6.24 / 6.25 ms, P99 6.81 / 6.84 ms, max 6.82 / 6.99 ms; board vs PC **300/300** class, gate and accept; S7 commands 21/21 exact. UART ERR 1 in run 1 from the first diagnostic report on (a line error around reset / port open; no CRC error, no lost window), 0 in run 2 |
 
-Before Gate 2: flash, rerun the 2 kHz board replay, update `t1_r21.yaml` `firmware_md5` and the SOP header.
+Evidence: `D:\stm32\blink_leaf\replay_r21_fullset_2026-12-17\` (run1, run2, read-back image, torture-suite log). The torture
+suite now compares against this capture (`build/board_replay_s7_r21_fullset`, override with `R21_REPLAY_DIR`).
+In this replay only 4 range labels are sent, so CB-LE stays on the Static reference after them: the replay checks the
+fallback path and the classifier refit on the board, not an active online reference (S3 above covers that, in C on the PC).
 
 ### 2.6 Also found in the same review: sensor slots
 
