@@ -1,6 +1,6 @@
 # 碩士論文問題定義與系統藍圖（教授定案討論頁）
 
-- **日期**：2026-12-13（Phase 2 定案更新） ｜ **目標畢業時程**：2028 年 6 月（約 18 個月）
+- **日期**：2026-12-16（P1 問題定義與歸因防火牆定案） ｜ **目標畢業時程**：2028 年 6 月（約 18 個月）
 - **中文暫定題目**：**微控制器上之跨日肌電自適應解碼與機械臂共享控制**
 - **英文論文題目**：*Robot-Confirmed Self-Calibration for Cross-Day sEMG Decoding on a Microcontroller*
   - *(預註冊回退題目，若多受試者實機中任務確認未顯著優於純信心門檻)*：*Online Confidence-Gated Alignment for Cross-Day sEMG Robot Control on a Microcontroller*
@@ -20,13 +20,17 @@
    - 僅靠分類器高信心偽標籤無法修正跨日系統性錯分類，但無條件相信機械臂事後任務標籤（Naive Hindsight）在 `5%–25%` 錯誤確認下會反向毒化模型（GrabMyo 開發集 25% 雜訊下退化 `-6.95 pp`）。
    - **解法**：將 `CB-LE + OAS-LDA` 線上更新與機械臂物理任務里程碑（非空抓確認 `pick_confirmed`、穩放確認 `place_confirmed`、退回平面 `retract_confirmed`）耦合，透過 **`ConfStateMachine`**（`1.5 s` 反向撤銷隔離窗、防 35.21 連續純度切分、下降段 `on_lowering_start` 切斷靜止滲漏、永不回寫 Rest、每類上限 8 次事件）把「安全共享自主操作」直接轉為高純度線上自校準監督訊號。
 
-> **系統工程分工聲明**：機械臂端 2-mode 共享自主（`ModeAssist` + 夾爪空抓檢查 + 5 層安全防護）定位為**可靠系統工程基礎設施**（提供物理確認訊號與安全操作空間），而非新穎控制演算法宣稱；演算法與系統核心貢獻聚焦於 `CB-LE-Conf` 閉迴路自校準與 MCU 硬即時部署。
+> **歸因防火牆（Attribution Firewall）與系統分工聲明**：
+> 1. **主貢獻層（Primary Claim）**：單一受控實驗室取放任務下之「跨日免重新註冊（re-enrollment-free）」自校準閉迴路——`CB-LE` ＋ 物理接觸驗證狀態機（`ConfStateMachine`，定位為以夾爪實體接觸結果為依據之獎勵／標籤模型，構成「機器人執行結果 → 回寫乾淨標籤 → 校正人類意圖解碼器」雙向自監督閉迴路）＋ STM32H753ZI 硬即時部署。Post-Probe 在**完全開迴路（`assist_ros.py` 關閉、Kinova 解除武裝、無任何解碼器回饋）**下**只錄製一次**原始 sEMG，並以同一份資料同時離線評測凍結 `Static` 與自校準 `Live-MCU`，排除人類學習與回饋偏向之混淆因子。
+> 2. **固定基礎設施層（Controlled Infrastructure）**：開局單次深度視覺定位（`vision_depth_cluster_ros.py`，閉迴路試行中 `vision_enabled: false`）、固定 2-mode 共享自主（`ModeAssist`）與 5 層安全護欄在對照組與實驗組間完全固定，不宣稱為主貢獻。**誠實歸因邊界**：因僅實驗組依賴基礎設施產生確認視窗，增益以基礎設施確認產量為前提，故論文主動報告每人／每類確認視窗產量及其與準確率增益之**探索性關聯分析（exploratory / associational）**，不宣稱「100% 無條件歸因於演算法」。
+> 3. **獨立延伸與非目標層**：信心驅動動態仲裁（延伸 A）與 STM32H753ZI Int8 1D-CNN/TCN Edge AI 對照組（延伸 B）皆與主線 `n=12` 實機實驗隔離；EEG、眼動儀與 RL 策略學習明確排除於本碩論範疇之外。
+> 4. **4 通道設計依據（無內部矛盾）**：採前臂近端 1/3 處 **90° 等距環狀貼附**（背／橈／腹／尺四象限，箭頭朝手腕，刻意不尋覓特定肌腹以反映真實自行重戴位移，與公開資料集事前預鎖定子集如 Kyranou `[0, 2, 4, 6]` 一致）。演算法本身與通道數無關；在 STM32H753ZI（`512 KB` AXI SRAM，無 NPU）上，4 通道單窗 $4\times 4$ 協方差因窗內取樣點數（`400` 點 $\gg 4$）而良態，且低切空間維度（`70-D`）搭配 `OAS` 收縮可在少數確認段下穩定估計 LDA 共變異數；整套韌體含雙緩衝佔用 `425.72 KB / 512 KB` AXI SRAM（`1 KB = 1024 B`，其中 `CB-LE` 類別原型狀態僅 $O(1)$ `< 2 KB`、核心學習器狀態 `< 20 KB`），線上更新確定性 `5.07–5.23 ms`（超過 4–6 通道需較大 SRAM MCU 或近似 EVD）。
 
 ---
 
 ## 2. 明確非目標與範疇邊界（Scope & Non-Goals）
 
-- **明確不做**：不加 EEG、不加眼動儀；不將高成本深層網路硬塞 MCU；不把深度相機 3D 臥瓶抓取（`bottle_detect.py`）重寫成 C++ 主線（維持 Python 選配附錄／Future Work）。
+- **明確不做**：不加 EEG、不加眼動儀、不引入 RL 策略學習；不將高成本深層網路硬塞入主線 MCU 韌體（Edge AI Int8 1D-CNN/TCN 僅作為獨立對照基準專案）；不把深度相機 3D 臥瓶抓取（`bottle_detect.py`）重寫成 C++ 主線（維持 Python 選配附錄／Future Work）；不宣稱已驗證「日常居家使用」，結論嚴格對齊實驗室受控取放任務與跨日免重新註冊。
 - **嚴格統計與實驗紀律**（歷史基準鎖定於 [PREREG_R21.md](../../results/tnsre_r21/PREREG_R21.md) 與 [PREREG_R21_ADDENDUM.md](../../results/tnsre_r21/PREREG_R21_ADDENDUM.md)；多受試者確認研究草稿見 [PREREG_GATE3_DRAFT.md](../../results/tnsre_r21/PREREG_GATE3_DRAFT.md)，待 Gate-2 `T00_d3+` 後、收案 #1 前時間戳鎖定）：
   - 開發集（GrabMyo `N=43`、DB6 `N=10`）已封存，不再調參；公開資料集離線結果、實機單人 `n=1` 工程驗證與未來多受試者驗證**嚴格分層報告，絕不混談**。
   - **主檢定 T1 實機對齊定義（A2）**：主方法明確定義為凍結 MCU `s7_4ch_r21_k9` 實機執行之 **雙層聯動 `Coupled Live-MCU (CB-LE + Confirmed Hard-Range OAS-LDA)`** vs 凍結 Day-1 `Static`；離線 Post-Probe **2×2 因子拆解 + `CB-LE-Pseudo`** 列為二級機制估計分析（零額外人體實驗時間、零確認性 $\alpha$ 消耗）。

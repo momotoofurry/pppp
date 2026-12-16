@@ -52,7 +52,7 @@
 
 ## 2. Day 1（首次兩階段註冊＋熟悉練習，約 25 分鐘）
 
-1. 貼附 4 顆 Delsys Avanti 感測器於目標 4 條前臂肌群（記錄束帶記號與 slots）。
+1. 於前臂近端 1/3 處，以 **90° 等距環狀貼附 4 顆 Delsys Avanti**（Ch1 背側 0°、Ch2 橈側／拇指側 90°、Ch3 腹側 180°、Ch4 尺側／小指側 270°；箭頭一律朝向手腕，不刻意尋覓單一肌腹，與公開資料集預鎖定 `[0, 2, 4, 6]` 對稱環狀子集一致；記錄鬆緊帶記號與 slots）。
 2. **啟動 Windows `TrignoBridge.exe`**（`--preset s7_r21` 會自動先發 `RTL_FORGET`＋設定 `0x1CF`、`gate 50 2`、`reject 0 0 5 2`、`report 3`）：
    ```powershell
    .\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv <ID>_d1_emg.csv --mcu-csv <ID>_d1_mcu.csv --ops-csv <ID>_d1_ops.csv
@@ -66,7 +66,7 @@
 
 ## 3. Day 2（$\ge 24\text{ h}$ 後自行重戴＋Design C 閉迴路實驗，約 28–29 分鐘）
 
-1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day 1 記號偏差）。**操作者 2 秒防呆確認**：確認感測器編號 `1–4` 對應正確前臂肌群槽位且箭頭方向未裝反（保留自然重戴位移，僅防頻道誤交換／裝反）。
+1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day 1 環狀記號偏差）。**操作者 2 秒防呆確認**：確認感測器編號 `1–4` 對應正確 90° 象限槽位（背／橈／腹／尺）且箭頭一律朝向手腕未裝反（保留自然重戴位移，僅防頻道誤交換／裝反）。
 2. **Option (b) 位元一致模型重載與指紋驗證**（~1 min，無需重錄 Day-1 手勢！）：
    ```powershell
    python src\pc\day2_reload.py --day-dir <Day1資料夾> --day-name <ID>_d1 --port COM6 --out-json <ID>_d2_reload.json

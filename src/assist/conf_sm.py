@@ -30,8 +30,11 @@ consensus design (locked before multi-subject data collection):
   4. PREREG_R21 Section 2.4 live diagnostics:
        ConfRate, expired rate, confirmation apply latency (s), and Static fallback duration (%).
 """
+import json
+import math
 from collections import deque
 from dataclasses import dataclass, field
+from pathlib import Path
 import statistics
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -76,6 +79,7 @@ class ConfConfig:
     cble_min_seen: int = 3           # matches CBLE_MIN_SEEN in src/c/cb_le.h
     step_s: float = 0.1              # 100 ms window step
     pred_hist_max: int = 800         # local PK_PRED lookup ring
+    max_alpha_for_writeback: Optional[float] = None  # optional arbitration-aware gate (None = disabled)
 
 
 @dataclass
@@ -107,6 +111,8 @@ class ConfStateMachine:
     def __init__(self, cfg: Optional[ConfConfig] = None):
         self.cfg = cfg or ConfConfig()
         self._preds: Dict[int, Tuple[int, int, int]] = {}     # w -> (cls, accepted, gated)
+        self._pred_margins: Dict[int, int] = {}               # w -> margin_x100
+        self._pred_alphas: Dict[int, float] = {}              # w -> optional arbitration alpha
         self._pred_order: deque = deque()
         self._cur_w: Optional[int] = None
         self._next_seg_id: int = 1
@@ -127,6 +133,7 @@ class ConfStateMachine:
 
         # PREREG_R21 Section 2.4 diagnostics counters
         self.total_run_windows: int = 0
+        self._rest_run_windows: int = 0
         self.fallback_windows: int = 0
         self.total_active_segments: int = 0
         self.candidate_segments: int = 0
@@ -137,6 +144,7 @@ class ConfStateMachine:
         self.mcu_errors: int = 0
         self.mcu_ack_timeouts: int = 0
         self.rejected_counts: Dict[str, int] = {}
+        self.rejected_records: List[Dict[str, object]] = []
         self.capped_segments: int = 0
         self.apply_latencies_s: List[float] = []
         self.task_us_list: List[int] = []
@@ -150,10 +158,42 @@ class ConfStateMachine:
         seen = len(self._seen_active_mcu) + (1 if self._rest_seen_mcu else 0)
         return seen < self.cfg.cble_min_seen
 
-    def _record_reject(self, seg: _Segment, reason: str) -> None:
+    def _seg_window_stats(self, seg: _Segment) -> Tuple[int, Optional[float], Optional[float]]:
+        w_e = seg.w_end if seg.w_end is not None else (self._cur_w if self._cur_w is not None else seg.w_start)
+        span = u32_diff(w_e, seg.w_start) + 1
+        if span > (1 << 30):
+            span = 1
+        n_scan = min(span, self.cfg.pred_hist_max)
+        margins: List[int] = []
+        alphas: List[float] = []
+        for offset in range(n_scan):
+            ww = (seg.w_start + offset) & U32_MASK
+            if ww in self._pred_margins:
+                margins.append(self._pred_margins[ww])
+            if ww in self._pred_alphas:
+                alphas.append(self._pred_alphas[ww])
+        mean_m = (sum(margins) / len(margins)) if margins else None
+        mean_a = (sum(alphas) / len(alphas)) if alphas else None
+        return span, mean_m, mean_a
+
+    def _record_reject(self, seg: _Segment, reason: str, milestone: str = '') -> None:
         seg.state = 'rejected'
         seg.reject_reason = reason
         self.rejected_counts[reason] = self.rejected_counts.get(reason, 0) + 1
+        n_win, mean_m, mean_a = self._seg_window_stats(seg)
+        self.rejected_records.append({
+            'seg_id': seg.seg_id,
+            'w_start': seg.w_start,
+            'w_end': seg.w_end,
+            'cls': seg.cls,
+            'reason': reason,
+            'phase': seg.phase_tag,
+            'milestone': milestone,
+            'n_windows': n_win,
+            'mean_margin_x100': round(mean_m, 2) if mean_m is not None else None,
+            'mean_alpha': round(mean_a, 4) if mean_a is not None else None,
+            'rest_ratio_est': round(self._rest_run_windows / max(1, self.total_run_windows), 4),
+        })
 
     def _expire_stale_inflight(self, cur_w: int) -> None:
         while self._inflight:
@@ -179,11 +219,12 @@ class ConfStateMachine:
                 still.append(seg)
         self._quarantine = still
 
-    def on_pred(self, w: int, cls: int, accepted: int, gated: int, margin_x100: int = 0) -> None:
+    def on_pred(self, w: int, cls: int, accepted: int, gated: int, margin_x100: int = 0, alpha: Optional[float] = None) -> None:
         """Feed every board PK_PRED (100 ms window) while in RUN mode."""
-        _ = margin_x100
         self._cur_w = w
         self.total_run_windows += 1
+        if gated or int(cls) == REST_CLASS:
+            self._rest_run_windows += 1
         if gated:
             self._rest_seen_mcu = True
         if self.is_static_fallback():
@@ -192,9 +233,14 @@ class ConfStateMachine:
         if w not in self._preds:
             self._pred_order.append(w)
         self._preds[w] = (int(cls), int(accepted), int(gated))
+        self._pred_margins[w] = int(margin_x100)
+        if alpha is not None:
+            self._pred_alphas[w] = float(alpha)
         while len(self._pred_order) > self.cfg.pred_hist_max:
             old_w = self._pred_order.popleft()
             self._preds.pop(old_w, None)
+            self._pred_margins.pop(old_w, None)
+            self._pred_alphas.pop(old_w, None)
 
         self._mature_quarantine(w)
 
@@ -299,6 +345,16 @@ class ConfStateMachine:
         if seg.w_end is None:
             self._record_reject(seg, 'unclosed')
             return None
+
+        # Optional arbitration-aware writeback gate (fail-closed: prevents high-alpha or missing-alpha poisoning)
+        if self.cfg.max_alpha_for_writeback is not None:
+            _, _, mean_a = self._seg_window_stats(seg)
+            if mean_a is None or math.isnan(mean_a):
+                self._record_reject(seg, 'missing_alpha_arbitration', milestone=milestone)
+                return None
+            if mean_a > self.cfg.max_alpha_for_writeback:
+                self._record_reject(seg, 'high_alpha_arbitration', milestone=milestone)
+                return None
 
         # Per-class confirmed event cap (MCU-verified + in-flight)
         if (self.confirmed_events_mcu[seg.cls] + self._inflight_per_cls[seg.cls]) >= self.cfg.max_events_per_class:
@@ -482,6 +538,29 @@ class ConfStateMachine:
             self.mcu_expired += 1
         else:
             self.mcu_errors += 1
+
+    def save_rejected_jsonl(self, path: object) -> int:
+        """Write all rejected segment records to JSONL for poisoning-condition analysis."""
+        out_path = Path(str(path))
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open('w', encoding='utf-8') as f:
+            for rec in self.rejected_records:
+                f.write(json.dumps(rec, sort_keys=True) + '\n')
+        return len(self.rejected_records)
+
+    def yield_summary(self) -> Dict[str, object]:
+        """Return per-class confirmed yield and rejection rate for Gate-3 dose-response & safety reporting."""
+        n_rej = len(self.rejected_records)
+        n_conf = self.confirmed_segments_mcu
+        return {
+            'confirmed_events_mcu': dict(self.confirmed_events_mcu),
+            'confirmed_windows_mcu': dict(self.confirmed_windows_mcu),
+            'confirmed_windows_total': sum(self.confirmed_windows_mcu.values()),
+            'confirmed_segments_mcu': n_conf,
+            'rejected_segments': n_rej,
+            'rejection_rate': round(n_rej / max(1, n_conf + n_rej), 4),
+            'rejected_counts': dict(self.rejected_counts),
+        }
 
     def reset_trial(self) -> None:
         """Clear unconfirmed segments between trials while preserving session MCU totals."""

@@ -298,6 +298,53 @@ def test_lowering_start_closes_grip_open():
     print(f'[PASS] test_lowering_start_closes_grip_open ({out[0]})')
 
 
+def test_rejected_jsonl_yield_and_arbitration_gate():
+    import json, tempfile
+    from pathlib import Path
+    sm = CM.ConfStateMachine(CM.ConfConfig(max_alpha_for_writeback=0.30))
+    sm.set_phase('approach')
+    # High-alpha segment (mean_alpha=0.65 > 0.30) must be rejected at milestone
+    for i in range(10):
+        sm.on_pred(100 + i, 2, 1, 0, margin_x100=420, alpha=0.65)
+        if i == 4:
+            sm.on_command(100 + i, 'left', 2)
+    for j in range(2):
+        sm.on_pred(110 + j, CM.REST_CLASS, 1, 1, margin_x100=50, alpha=0.10)
+        if j == 1:
+            sm.on_command(110 + j, 'none', CM.REST_CLASS)
+    for j in range(16):
+        sm.on_pred(112 + j, CM.REST_CLASS, 1, 1, margin_x100=50, alpha=0.10)
+    out = sm.on_milestone('pick_confirmed', w_now=128)
+    assert out == [], f'High-alpha segment should be rejected, got {out}'
+    assert sm.rejected_counts.get('high_alpha_arbitration', 0) == 1
+    assert len(sm.rejected_records) == 1
+    rec = sm.rejected_records[0]
+    assert rec['reason'] == 'high_alpha_arbitration' and rec['mean_margin_x100'] == 420.0
+    assert rec['mean_alpha'] == 0.65 and rec['rest_ratio_est'] > 0.0
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / 'rejected_windows.jsonl'
+        n_wr = sm.save_rejected_jsonl(p)
+        assert n_wr == 1
+        lines = [json.loads(ln) for ln in p.read_text(encoding='utf-8').splitlines()]
+        assert len(lines) == 1 and lines[0]['cls'] == 2
+    ys = sm.yield_summary()
+    assert ys['rejected_segments'] == 1 and ys['rejection_rate'] == 1.0
+    # Fail-closed check: max_alpha_for_writeback set, but alpha omitted (None) -> must reject
+    sm_na = CM.ConfStateMachine(CM.ConfConfig(max_alpha_for_writeback=0.30))
+    sm_na.set_phase('approach')
+    for i in range(10):
+        sm_na.on_pred(200 + i, 2, 1, 0, margin_x100=300)
+        if i == 4:
+            sm_na.on_command(200 + i, 'left', 2)
+    for j in range(18):
+        sm_na.on_pred(210 + j, CM.REST_CLASS, 1, 1)
+        if j == 1:
+            sm_na.on_command(210 + j, 'none', CM.REST_CLASS)
+    assert sm_na.on_milestone('pick_confirmed', w_now=228) == []
+    assert sm_na.rejected_counts.get('missing_alpha_arbitration', 0) == 1
+    print('[PASS] test_rejected_jsonl_yield_and_arbitration_gate')
+
+
 if __name__ == '__main__':
     test_never_rest_and_short_grip_survives()
     test_reversal_rejects_only_reversed_segment()
@@ -307,4 +354,5 @@ if __name__ == '__main__':
     test_hazards_and_place_retract_and_diagnostics()
     test_u32_wraparound_inflight_timeout_and_rlock_threads()
     test_lowering_start_closes_grip_open()
+    test_rejected_jsonl_yield_and_arbitration_gate()
     print('S1 CONF_SM ALL OK')
