@@ -1,2 +1,5 @@
 *.sh text eol=lf
 Dockerfile text eol=lf
+# SHA-256-locked study files (t1_r21.yaml scene_sha256): identical bytes on Windows and WSL checkouts
+lab_kit/*.json text eol=lf
+src/assist/profiles/*.yaml text eol=lf

@@ -281,10 +281,20 @@ def main():
     ap.add_argument('--port', default=None, help='Optional serial port (e.g. COM6) for live MCU Option (b) reload')
     ap.add_argument('--pace-kbps', type=float, default=55.0, help='Serial pacing KB/s (default 55 KB/s < 92.16 KB/s wire max)')
     ap.add_argument('--out-json', default=None)
+    ap.add_argument('--no-sim', action='store_true',
+                    help='Skip the in-process ctypes check (needs gcc + Linux/WSL); use on Windows with --port')
+    ap.add_argument('--expect-json', default=None,
+                    help='Day-1 --out-json of the same MCU firmware: Day-2 live lock_w, gate_thr and fingerprint '
+                         'SHA-256 must match it exactly (SOP_Kinova_R21.md 3.2)')
     a = ap.parse_args()
+    if a.expect_json and not a.port:
+        ap.error('--expect-json needs --port (it compares live MCU results)')
 
-    res = run_ctypes_option_b(a.day_dir, a.day_name, clip_s=a.clip_s)
-    print(json.dumps(res, indent=2))
+    if a.no_sim:
+        res = {'sim': 'skipped (--no-sim)', 'day_name': a.day_name}
+    else:
+        res = run_ctypes_option_b(a.day_dir, a.day_name, clip_s=a.clip_s)
+        print(json.dumps(res, indent=2))
     if a.port:
         import serial  # pyserial
         data = load_day1_enrollment_and_clip(a.day_dir, a.day_name, clip_s=a.clip_s)
@@ -341,6 +351,19 @@ def main():
             res['live_lock_w'] = evs_b[PR.RTL_EV_LOCK_W][0]
             res['live_gate_thr_nV'] = evs_b[PR.RTL_EV_GATE_THR][0]
             print(f'[LIVE RELOAD OK] port={a.port} lock_w={res["live_lock_w"]} fp_win={len(fp_live)}')
+            if a.expect_json:
+                with open(a.expect_json, encoding='utf-8') as f:
+                    ref = json.load(f)
+                keys = ('live_lock_w', 'live_gate_thr_nV', 'live_fingerprint_windows', 'live_fingerprint_sha256')
+                diff = {k: (ref.get(k), res[k]) for k in keys if ref.get(k) != res[k]}
+                res['expect_json'] = a.expect_json
+                res['matches_day1'] = not diff
+                if diff:
+                    if a.out_json:
+                        with open(a.out_json, 'w', encoding='utf-8') as f:
+                            json.dump(res, f, indent=2)
+                    sys.exit(f'[RELOAD MISMATCH vs {a.expect_json}] (day1, now): {diff}')
+                print(f'[MATCHES DAY 1] {", ".join(keys)} identical to {a.expect_json}')
         finally:
             ser.close()
     if a.out_json:

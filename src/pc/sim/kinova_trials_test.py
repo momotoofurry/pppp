@@ -100,5 +100,19 @@ open(p, 'w').write('unix_ms,step,event,a,b,detail\n4,0,ready,6,6,crowded\n')
 check('events: restarted file read from the start', [g['ev'] for g in E.read()] == ['ready'])
 open(p, 'a').write('5,1,grasp,1')
 check('events: a half-written line waits', E.read() == [])
+# R21 flat tabletop (t1_r21.yaml scene): loads from any cwd, names, 12 scored trials balanced 2/object and 6/side
+cwd0 = os.getcwd()
+os.chdir(d)
+o_t, s_t = KT.SC.load('lab_kit/tabletop_scene.json')
+os.chdir(cwd0)
+check('tabletop: repo-relative scene loads from another cwd', o_t.shape == (6, 3) and s_t.shape == (2, 3))
+on_t, sn_t = KT.SC.names(o_t, s_t)
+check('tabletop: names are left-to-right objects and left/right zones',
+      on_t[0] == '左起第 1 個' and on_t[5] == '左起第 6 個' and sn_t == ['左放置框', '右放置框'])
+rows_t = KT.make_list('lab_kit/tabletop_scene.json', 12, 2, 20261217)
+sc_t = [x for x in rows_t if not x[1]]
+check('tabletop: 12 scored trials, 2 per object, 6 per put-down zone',
+      len(sc_t) == 12 and sorted(sum(1 for x in sc_t if x[2] == i) for i in range(6)) == [2] * 6
+      and sorted(sum(1 for x in sc_t if x[3] == k) for k in (0, 1)) == [6, 6])
 print('ALL OK' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

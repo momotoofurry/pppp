@@ -281,7 +281,7 @@ def main():
         if a.cmd == 'run':
             a.limit = float(prof_cfg.get('day2_design_c', {}).get('live_trial_limit_s', 75.0))
         elif a.cmd == 'make' and a.n == 24:
-            a.n = 12  # Design C Day-2 live block: 12 scored crowded12 trials (2 per bottle, ~12 min)
+            a.n = 12  # Design C Day-2 live block: 12 scored tabletop trials (2 per object, 6 per side, ~12 min)
         print(f'[kinova_trials profile=t1_r21] sha256={prof_sha[:12]}... scene={a.scene}', flush=True)
     if a.cmd == 'make':
         rows = make_list(a.scene, a.n, a.practice, a.seed)

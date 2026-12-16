@@ -33,7 +33,7 @@ def _base_args(**kw):
 def test_load_yaml_and_cli_isolation():
     cfg, sha, path = PG.load_profile_yaml()
     assert cfg['profile'] == 't1_r21'
-    assert cfg['scene'] == 'crowded12'
+    assert cfg['scene'] == 'lab_kit/tabletop_scene.json' and len(cfg['scene_sha256']) == 64
     assert cfg['conf_sm']['min_core'] == 3
     assert cfg['conf_sm']['max_events_per_class'] == 8
     assert len(sha) == 64
@@ -50,7 +50,7 @@ def test_load_yaml_and_cli_isolation():
     # Clean args get locked to frozen YAML values
     a = _base_args()
     PG.enforce_t1_profile(a, cfg, allow_dirty=True)
-    assert a.scene == 'crowded12' and a.grip == 'gripper' and a.grip_check is True
+    assert a.scene == 'lab_kit/tabletop_scene.json' and a.grip == 'gripper' and a.grip_check is True
     assert a.label_classes == 'active' and a.labeler == 'conf_sm'
     print(f'[PASS] test_load_yaml_and_cli_isolation (sha256={sha[:12]}...)')
 

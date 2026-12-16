@@ -7,8 +7,11 @@
            calibration (SOP_Kinova section 5); spacing chosen after measuring the 2F-85 fingers
 Objects are cylinders r 3 cm, h 10 cm (modes.py OBJ_R, OBJ_H); the object z is its centre."""
 import json
+import os
 
 import numpy as np
+
+REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 
 OBJ_3 = np.array([[0.75, 0.25, 0.10], [0.70, -0.25, 0.30], [0.77, 0.0, 0.10]])
 SHELVES_3 = np.vstack([OBJ_3 - [0, 0, 0.05], [[0.72, -0.25, 0.05], [0.72, 0.25, 0.25]]])
@@ -32,7 +35,10 @@ def load(name):
         return OBJ_C.copy(), SHELVES_C.copy()
     if name == 'crowded12':
         return OBJ_C12.copy(), SHELVES_C12.copy()
-    with open(name, encoding='utf-8') as f:
+    path = name
+    if not os.path.isabs(path) and not os.path.exists(path):
+        path = os.path.join(REPO, name)       # repo-relative (t1_r21.yaml scene: lab_kit/...json) from any cwd
+    with open(path, encoding='utf-8') as f:
         d = json.load(f)
     o, s = np.array(d['objects'], float), np.array(d['shelves'], float)
     assert o.ndim == 2 and o.shape[1] == 3 and s.ndim == 2 and s.shape[1] == 3, 'objects / shelves must be lists of [x, y, z]'
@@ -61,6 +67,12 @@ def names(objects, shelves):
             return ''
         return '左' if y > np.median(ys) + 0.1 else '右' if y < np.median(ys) - 0.1 else '中'
     zs = shelves[:, 2]
+    if zs.max() - zs.min() < 0.05 and all(shelf_of(o, shelves) is None for o in objects):
+        # R21 flat tabletop (lab_kit/tabletop_scene.json): objects stand on the table, shelves = tape put-down zones
+        rank = {int(i): r + 1 for r, i in enumerate(np.argsort(-objects[:, 1]))}   # +y = left, seen from behind the arm
+        on_names = [f'左起第 {rank[i]} 個' for i in range(len(objects))]
+        sn = [f'{side(s[1], shelves[:, 1])}放置框' for s in shelves]
+        return on_names, sn
     mid = (zs.max() + zs.min()) / 2
     lvl = lambda z: '' if zs.max() - zs.min() < 0.05 else '上層' if z > mid else '下層'   # noqa: E731
     sn = [f'{lvl(s[2])}{side(s[1], shelves[:, 1])}架子' for s in shelves]

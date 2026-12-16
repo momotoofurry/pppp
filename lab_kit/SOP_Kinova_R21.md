@@ -1,8 +1,13 @@
 # Kinova Gen3 + STM32H753ZI 跨日閉迴路實機操作手冊（R21 精簡實戰版）
 
 > 對應韌體：`s7_4ch_r21_k9`（Bare-metal MD5 `21a2d7a6...`；FreeRTOS 選配 `s7_4ch_r21_k9_rtos` MD5 `e955296e...`）  
-> 對應設定檔：[t1_r21.yaml](../src/assist/profiles/t1_r21.yaml)（`crowded12`、90 s 單題限時、`--grip gripper --grip-check --lock-rule intent`）  
+> 對應設定檔：[t1_r21.yaml](../src/assist/profiles/t1_r21.yaml)（`scene` = 平面桌面場景檔＋`scene_sha256` 鎖定、90 s 單題限時、`--grip gripper --grip-check --lock-rule intent`）  
 > 安全總原則：**急停一直在協助者手邊；每一步過關再進下一步；任何異常立即急停。**
+
+**路徑慣例（全篇適用）**
+- WSL 每個終端機開啟後**先 `cd ~/model-leaf`**（repo 根目錄）；Windows 端 PowerShell 也先 `cd` 到 Windows 上的 repo 根目錄。
+- 所有紀錄檔一律寫進 **`data/<ID>/`**（WSL）與 **`data\<ID>\`**（Windows）。`data/` 已列入 `.gitignore`；檔案若寫在別處，`--profile t1_r21` 會因「工作目錄有未提交檔案」拒絕啟動。
+- `<ID>` 為受試者代碼（如 `T01`，絕不用真名）。
 
 ---
 
@@ -14,13 +19,20 @@
    ```
    > 通過條件：`PASS`（單調時鐘與硬體時鐘速率差 `< 0.1%`，無 `> 0.1 s` 停頓）。
 2. **確認控制電腦有線接手臂**（禁 Wi-Fi），於 WSL 測試 `ping <手臂IP>`。
-3. **編譯／確認最新 Windows `TrignoBridge.exe`**（若有更新 `TrignoBridge.cs`）：
-   ```powershell
-   & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:TrignoBridge.exe src\pc\TrignoBridge.cs
-   ```
-4. **產生當日試驗清單**（12 題計分＋2 題練習，平衡覆蓋 6 瓶與 3 上層空架）：
+3. **確認 repo 乾淨、建資料夾**（WSL）：
    ```bash
-   python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 12 --practice 2 --seed <YYYYMMDD> --out trials_<ID>_d2.csv
+   git status --porcelain        # 必須沒有任何輸出
+   mkdir -p data/<ID>
+   ```
+   Windows 端同樣建 `data\<ID>\`。
+4. **編譯／確認最新 Windows `TrignoBridge.exe` 與 `TaskScreen.exe`**（若有更新 `.cs`；`/codepage:65001` 必加，否則中文變亂碼）：
+   ```powershell
+   & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /codepage:65001 /target:exe /out:build\pc\TrignoBridge.exe src\pc\TrignoBridge.cs
+   & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /codepage:65001 /target:winexe /out:build\pc\TaskScreen.exe src\pc\TaskScreen.cs
+   ```
+5. **產生 Day-2 試驗清單**（12 題計分＋2 題練習；場景自動取自 `t1_r21.yaml`：6 個小物各 2 次、左右放置框各 6 次）：
+   ```bash
+   python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 12 --practice 2 --seed <YYYYMMDD> --out data/<ID>/trials_<ID>_d2.csv
    ```
 
 ---
@@ -36,74 +48,113 @@
    python3 src/pc/sim/assist_ros.py start --start-rate 10
    ```
    > 通過條件：無關節繞遠路、`measured tool < 10 mm`、`largest joint diff < 5 deg`。
-3. **桌面小物擺放與「開機深度視覺自動定位」**（不需架子；隨意 6 個**剛性、寬 `4.0–6.5 cm`**、高 `8–12 cm` 能站穩之小物，**置中對稱等距 11 cm 平放桌面**，**左右兩側各留 1 個紙膠帶放置框**，零中繼越架且左右搬運 50/50 平衡；範本見 [tabletop_scene.json](tabletop_scene.json)）：
-   - **首次建立實驗室場景檔**（手臂在起點看桌面，掃描 8 幀原始點雲取中位數後**自動關閉相機節點**；已存在檔案時會拒絕覆蓋防誤寫，須加 `--force` 才覆蓋）：
+3. **桌面小物擺放與開局深度視覺校驗**（不需架子；6 個**剛性、寬 `4.0–6.5 cm`**、高 `8–12 cm` 能站穩之小物，**置中對稱、等距 11 cm** 平放桌面；**左右兩側各 1 個紙膠帶放置框**；零越架、左右搬運 50/50；範本見 [tabletop_scene.json](tabletop_scene.json)）。
+   > **機械臂載入的座標＝`t1_r21.yaml` 的 `scene` 檔**，且啟動時會比對 `scene_sha256`。實際擺放必須和這個檔案一致；目前預設為範本 `lab_kit/tabletop_scene.json`。
+   - **首次建立實驗室場景檔**（只做一次；手臂在起點看桌面，掃描 8 幀點雲取中位數後自動關閉相機節點；已存在時拒絕覆蓋，須加 `--force`）：
      ```bash
      python3 src/pc/sim/vision_depth_cluster_ros.py --expected 6 --shelves-from lab_kit/tabletop_scene.json --snapshot-scene lab_kit/lab_scene.json
+     sha256sum lab_kit/lab_scene.json
      ```
-     > 正式多受試者收案前，將產出的 `lab_kit/lab_scene.json` 與印出的 `sha256` 鎖進 `t1_r21.yaml`（`scene` 與 `scene_sha256`），確保視覺校驗與機械臂載入**位元一致的同一份檔案**。
-   - **每次受試者開跑前快速校驗**（**不須手填 `--expected`**，自動讀取檔案內物體數；拒絕缺物或額外雜物；誤差皆 `< 20 mm` 回傳 `0`，否則回傳 `2` 提示人工移正且**絕不改寫 `lab_scene.json`**；PASS/FAIL/TIMEOUT 皆自動寫入報告並關閉相機節點）：
+     接著**在任何收案之前**把 `t1_r21.yaml` 的兩行改成 `scene: lab_kit/lab_scene.json` 與 `scene_sha256: <上面印出的值>`，然後提交（不提交的話 repo 不乾淨，`--profile t1_r21` 不會啟動）：
      ```bash
-     python3 src/pc/sim/vision_depth_cluster_ros.py --verify-scene lab_kit/lab_scene.json --tol-mm 20 --report-json <ID>_precheck.json
+     git add lab_kit/lab_scene.json src/assist/profiles/t1_r21.yaml
+     git commit -m "lab: lock R21 tabletop scene"
      ```
-   - **人工雙重目視確認**（2 秒）：確認 6 個小物的編號位置未互換（深度分群不辨識顏色），且右側 2 個紙膠帶放置框無移位；首次佈置完用 `assist_ros.py keys` 確認夾爪對準各小物並實際拿放 1 次不碰鄰物。
+   - **每次受試者開跑前快速校驗**（自動讀取與 yaml 相同的場景檔；拒絕缺物或額外雜物；誤差皆 `< 20 mm` 回傳 `0`，否則回傳 `2` 提示人工移正，**絕不改寫場景檔**；PASS/FAIL/TIMEOUT 皆寫入報告並關閉相機節點）：
+     ```bash
+     SCENE=$(awk '/^scene:/{print $2}' src/assist/profiles/t1_r21.yaml)
+     python3 src/pc/sim/vision_depth_cluster_ros.py --verify-scene "$SCENE" --tol-mm 20 --report-json data/<ID>/<ID>_precheck.json
+     ```
+   - **人工雙重目視確認**（2 秒）：6 個小物的左右順序未互換（深度分群不辨識顏色；試驗提示以「左起第 k 個」稱呼，左＝從手臂後方看的左邊），且**左右 2 個**紙膠帶放置框沒有移位。首次佈置完用 `assist_ros.py keys` 確認夾爪對準各小物，並實際拿放 1 次不碰鄰物。
 
 ---
 
-## 2. Day 1（首次兩階段註冊＋熟悉練習，約 25 分鐘）
+## 2. Day 1（兩階段註冊＋熟悉練習，約 25 分鐘）
 
-1. 於前臂近端 1/3 處，以 **90° 等距環狀貼附 4 顆 Delsys Avanti**（Ch1 背側 0°、Ch2 橈側／拇指側 90°、Ch3 腹側 180°、Ch4 尺側／小指側 270°；箭頭一律朝向手腕，不刻意尋覓單一肌腹，與公開資料集預鎖定 `[0, 2, 4, 6]` 對稱環狀子集一致；記錄鬆緊帶記號與 slots）。
-2. **啟動 Windows `TrignoBridge.exe`**（`--preset s7_r21` 會自動先發 `RTL_FORGET`＋設定 `0x1CF`、`gate 50 2`、`reject 0 0 5 2`、`report 3`）：
+> Day-2 的模型是從 Day-1 **TaskScreen 提示段**（`<ID>_d1_S_task.csv` 的 `cue_on/cue_off`）＋原始 EMG 重播出來的（`day2_reload.py`）。因此 Day 1 也用同一支程式註冊，讓 Day 1 練習用的模型、Day 2 重載的模型與離線 `Static` 是**同一個**。**不要在橋接視窗手打 `cal` / `lockw` / `calibrate`**。
+
+1. 於前臂近端 1/3 處，以 **90° 等距環狀貼附 4 顆 Delsys Avanti**（Ch1 背側 0°、Ch2 橈側／拇指側 90°、Ch3 腹側 180°、Ch4 尺側／小指側 270°；箭頭一律朝手腕，不刻意尋找單一肌腹，與預鎖定 `[0, 2, 4, 6]` 對稱環狀子集一致；記錄鬆緊帶記號與 slots）。
+2. **啟動 Windows `TrignoBridge.exe`（錄製用）**（`--preset s7_r21` 會自動先發 `RTL_FORGET`，再設定 `0x1CF`、`gate 50 2`、`reject 0 0 5 2`、`report 3`）：
    ```powershell
-   .\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv <ID>_d1_emg.csv --mcu-csv <ID>_d1_mcu.csv --ops-csv <ID>_d1_ops.csv
+   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --preset s7_r21 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv data\<ID>\<ID>_d1_S_emg.csv --mcu-csv data\<ID>\<ID>_d1_S_mcu.csv --ops-csv data\<ID>\<ID>_d1_S_ops.csv
    ```
-3. **兩階段註冊（依序鍵入，每次 `cal <g>` 自動收 4 s 後 `calend`）**：
-   - **Phase 1（每類 1 次，鎖定 Day-1 白化 `W_bb`）**：依序 `cal 0`、`1`、`2`、`3`、`6`、`7`、`8` → 輸入 **`lockw`** → 確認回傳 `cble lock_w > 0`。
-   - **Phase 2（每類 2–3 次，於 `W_bb` 空間訓練 OAS-LDA）**：依序各類做 2–3 輪 `cal <g>` → 輸入 **`calibrate`** → 確認回傳 `calibrated = 0`。
-4. **Day-1 基線探針＋實機練習**：做 1 輪簡短提示確認品質，再做 3–4 次 `crowded12` 取放練習。保存 `<ID>_d1_emg.csv` 與 `<ID>_d1_task.csv`（Day 2 重載必用）。
-
----
-
-## 3. Day 2（$\ge 24\text{ h}$ 後自行重戴＋Design C 閉迴路實驗，約 28–29 分鐘）
-
-1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day 1 環狀記號偏差）。**操作者 2 秒防呆確認**：確認感測器編號 `1–4` 對應正確 90° 象限槽位（背／橈／腹／尺）且箭頭一律朝向手腕未裝反（保留自然重戴位移，僅防頻道誤交換／裝反）。
-2. **Option (b) 位元一致模型重載與指紋驗證**（~1 min，無需重錄 Day-1 手勢！）：
+3. **註冊提示段（約 2.5 分鐘）**：另開 PowerShell，啟動提示畫面，按空白鍵開始。7 個 S7 手勢 × 3 輪，每個提示 4 s：
    ```powershell
-   python src\pc\day2_reload.py --day-dir <Day1資料夾> --day-name <ID>_d1 --port COM6 --out-json <ID>_d2_reload.json
+   .\build\pc\TaskScreen.exe --subject <ID> --day 1 --cond S --out data\<ID> --gestures seven --segments labelled --reps 3 --cue 4
    ```
-   > 通過條件：Pass A 10 s 指紋與 Day-1 **100% 位元一致**；Pass B `RTL_FORGET` 乾淨重載完成且 `lock_w`、`gate_thr_nV` 與 Day 1 相同（此時 `proto_n[REST] == 0`）。
-3. **啟動 Windows 橋接與中繼**（`TrignoBridge.exe` 不重送 `preset`/不重註冊，直接串流＋`udp_tcp_relay.py --udp 50556 --task 50559 --rtt <ID>_d2_rtt.csv`）。
-4. **Pre-Probe（漂移基準，~2.5 min，不開啟機械臂、全程零 `cal`／零標籤）**：使用唯讀提示腳本執行 6 主動手勢各 1 次（`4.0 s` 提示）＋ `2.0 min` **純桌面靜止**（絕勿在 `TrignoBridge` 鍵入 `cal`）：
+   > 產出 `data\<ID>\<ID>_d1_S_task.csv`。第 1 輪＝Phase 1（鎖定白化 `W_bb`），第 2–3 輪＝Phase 2（OAS-LDA）。做錯就整段重錄，`--cond` 改用 `T`（檔名同步改 `_d1_T`）；不要刪檔。
+4. **把模型寫進板子**：在橋接視窗按 `Ctrl+C` 關閉（釋放 COM6），然後執行：
+   ```powershell
+   python src\pc\day2_reload.py --no-sim --day-dir data\<ID> --day-name <ID>_d1_S --port COM6 --out-json data\<ID>\<ID>_d1_enroll.json
+   ```
+   > 通過條件：印出 `[LIVE RELOAD OK]`（兩次 `FIT = 0`，且兩次的 `lock_w`、`gate_thr` 相同）。`<ID>_d1_enroll.json` 是 Day-2 的比對基準，務必保存。  
+   > 選配離線核對（WSL，需 gcc）：把 `_d1_S_emg.csv`、`_d1_S_task.csv` 複製到 WSL 的 `data/<ID>/`，再執行 `python3 src/pc/day2_reload.py --day-dir data/<ID> --day-name <ID>_d1_S`。
+5. **熟悉練習（3–4 次取放，不計分）**：重新開橋接，但**不加 `--preset`**（加了會清掉剛寫入的模型），檔名改 `_d1_P`；然後照 §3.5 的指令操作手臂，檔名中的 `d2` 一律改為 `d1`，試驗清單用：
    ```bash
-   python3 src/pc/run_probe_cues.py --mode pre --out <ID>_d2_pre_task.csv
+   python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 0 --practice 4 --seed <YYYYMMDD> --out data/<ID>/trials_<ID>_d1.csv
    ```
-5. **Live `CB-LE-Conf` 實機閉迴路取放（~13 min，2 題不計分暖身 `--practice 2` ＋ 12 題計分；每 6 題休息 60 s）**：
+   > Day-1 練習中的線上更新只影響當天；Day 2 一律從 `_d1_S` 重新載入。
+
+---
+
+## 3. Day 2（$\ge 24\text{ h}$ 後自行重戴＋Design C 閉迴路實驗）
+
+1. **受試者自行重戴 4 顆感測器**（4 min，記錄與 Day-1 環狀記號的偏差）。**操作者 2 秒防呆確認**：感測器編號 `1–4` 對應正確的 90° 象限（背／橈／腹／尺），且箭頭一律朝手腕、沒有裝反（保留自然重戴位移，只防頻道互換或裝反）。
+2. **重載 Day-1 模型並和 Day 1 比對**（~1 min，不必重錄手勢；橋接此時**不要**開著）：
+   ```powershell
+   python src\pc\day2_reload.py --no-sim --day-dir data\<ID> --day-name <ID>_d1_S --port COM6 --expect-json data\<ID>\<ID>_d1_enroll.json --out-json data\<ID>\<ID>_d2_reload.json
+   ```
+   > 通過條件：`[LIVE RELOAD OK]` **且** `[MATCHES DAY 1]`，即 `lock_w`、`gate_thr`、10 s 指紋視窗數與指紋 SHA-256 都和 Day 1 完全相同。腳本最後一次是 `RTL_FORGET` 後的乾淨重載，所以 `proto_n[REST] == 0`。出現 `RELOAD MISMATCH` 就**停止實驗**，先查韌體 MD5 與檔案。
+3. **啟動 Windows 橋接與中繼**（**不加 `--preset`**，不重新註冊，只串流）：
+   ```powershell
+   .\build\pc\TrignoBridge.exe run --port COM6 --tcu 127.0.0.1 --firmware lda --classes 9 --fwd-pred 1 --udp 50555,50556 --task-udp 50559 --emg-csv data\<ID>\<ID>_d2_emg.csv --mcu-csv data\<ID>\<ID>_d2_mcu.csv --ops-csv data\<ID>\<ID>_d2_ops.csv
+   ```
+   ```powershell
+   python src\pc\udp_tcp_relay.py --udp 50556 --task 50559 --rtt data\<ID>\<ID>_d2_rtt.csv
+   ```
+4. **Pre-Probe（漂移基準，約 2.7 min；不開機械臂，全程零 `cal`、零標籤）**：唯讀提示腳本，6 個主動手勢各 1 次（`4.0 s` 提示＋`2.5 s` 間隔）＋`2.0 min` **純桌面靜止**（絕勿在 `TrignoBridge` 鍵入 `cal`）：
+   ```bash
+   python3 src/pc/run_probe_cues.py --mode pre --out data/<ID>/<ID>_d2_pre_task.csv
+   ```
+5. **Live `CB-LE-Conf` 實機閉迴路取放（約 13 min：2 題不計分暖身＋12 題計分；每 6 題休息 60 s）**：
    - **WSL 終端機 2（機械臂控制）**：
      ```bash
      python3 src/pc/sim/assist_ros.py board --profile t1_r21 --trial-port 50570 \
-       --task-events <ID>_d2_task_events.csv --events <ID>_d2_board_events.csv \
-       --log <ID>_d2_assist_board.csv --labels <ID>_d2_assist_labels.csv \
-       --manifest <ID>_d2_manifest.json --effort-limit 25 --limit 2400
+       --task-events data/<ID>/<ID>_d2_task_events.csv --events data/<ID>/<ID>_d2_board_events.csv \
+       --log data/<ID>/<ID>_d2_assist_board.csv --labels data/<ID>/<ID>_d2_assist_labels.csv \
+       --manifest data/<ID>/<ID>_d2_manifest.json --effort-limit 25 --limit 2400
      ```
    - **WSL 終端機 3（協助者試驗紀錄）**：
      ```bash
      python3 src/pc/sim/kinova_trials.py run --profile t1_r21 \
-       --list trials_<ID>_d2.csv --events <ID>_d2_task_events.csv \
-       --manifest <ID>_d2_manifest.json --out <ID>_d2_trials_result.csv
+       --list data/<ID>/trials_<ID>_d2.csv --events data/<ID>/<ID>_d2_task_events.csv \
+       --manifest data/<ID>/<ID>_d2_manifest.json --out data/<ID>/<ID>_d2_trials_result.csv
      ```
-   - **操作與安全提醒**：前 2 題不計分練習（`--practice 2`）即開啟閉迴路 `CB-LE-Conf` 作為無提示冷啟動暖身；每題放下後請受試者按 `S` 退回模式 1（觸發 `retract_confirmed` 與 `retract_done`），`assist_ros.py` 隨即自動啟動**題間安全鎖定**（手臂停機 `v=0`），待鎖定生效後協助者再伸手確認物體穩站並復位、按 Enter 進下一題。若逾時卡在模式 2 且 `S` 手勢失效，協助者請先扶住物體並確認桌面清空後輸入 `f` + Enter，系統會依序**先於原位張開夾爪釋放物體（0.5 s）→ 再沿 `-x` 直線退回安全平面 → 最後回起點**。
-6. **強制前臂恢復休息（2.0 min）＋ Post-Probe（T1 主對照測試，實際執行約 `6.0 min`〔`18 × (4.0+2.5) s ≈ 2.0 min` ＋ `3.0 min` 純靜止 ＋ `1.0 min` 姿態〕；全程 `assist_ros.py` 已關閉、Kinova 解除武裝，FA 定義為 MCU S7 解碼輸出 `PK_COMMAND`，全程零 `RTL_LABEL_RANGE` 與零 `cal`）**：
-   - 完成第 12 題後，**強制受試者坐姿完全放鬆前臂 2.0 分鐘**（避免伸肌疲勞污染 Post-Probe 頻譜與靜止誤觸率）。
-   - 執行唯讀提示腳本：`18` 個主動 `4.0 s` 手勢提示（6 類 × 3 次）→ **`3.0 min` 純桌面靜止區塊**（`rest_on`/`rest_off`，T1 共同主要安全指標；受試者前臂平放桌面完全放鬆，**嚴禁混入手臂抬舉／姿勢干擾**）→ **選配標準化 `1.0 min` 手臂姿態干擾區塊**（`4` 個標準姿態各 `15 s`：手肘彎曲／掌心朝下／掌心朝上／抬高 15 cm，記錄為 `posture_rest_on`/`posture_rest_off`，僅供次要穩健度分析，絕不計入 T1 主靜止；若須略過可加 `--posture-sec 0`，此時總長約 `5.0 min`）：
+   - **操作與安全提醒**：
+     - 前 2 題不計分練習即開啟閉迴路 `CB-LE-Conf`，作為無提示的冷啟動暖身。
+     - 每題放下後，請受試者按 `S` 退回模式 1（觸發 `retract_confirmed` 與 `retract_done`）。`assist_ros.py` 隨即自動啟動**題間安全鎖定**（手臂停機 `v=0`）；鎖定生效後，協助者才伸手確認物體站穩並復位，再按 Enter 進下一題。
+     - 若逾時卡在模式 2、`S` 手勢失效：協助者先扶住物體、確認桌面清空，再輸入 `f` + Enter。系統會依序**在原位張開夾爪（0.5 s）→ 沿 `-x` 直線退回安全平面 → 回起點**。
+6. **強制前臂休息（2.0 min）＋ Post-Probe（T1 主對照測試，約 `6.0 min`）**：
+   - 全程 `assist_ros.py` 已關閉、Kinova 解除武裝。FA 定義為 MCU S7 解碼輸出的 `PK_COMMAND`。全程零 `RTL_LABEL_RANGE`、零 `cal`。
+   - 完成第 12 題後，**受試者坐姿、前臂完全放鬆 2.0 分鐘**（避免伸肌疲勞污染 Post-Probe 頻譜與靜止誤觸率）。
+   - 唯讀提示腳本依序執行：
+     - `18` 個主動手勢提示（6 類 × 3 次，每次 `4.0 s` 提示＋`2.5 s` 間隔，約 `2.0 min`）。
+     - **`3.0 min` 純桌面靜止**（`rest_on`/`rest_off`，T1 共同主要安全指標）：前臂平放桌面完全放鬆，**嚴禁手臂抬舉或改變姿勢**。
+     - **`1.0 min` 標準化手臂姿態干擾**（4 個姿態各 `15 s`：手肘彎曲／掌心朝下／掌心朝上／抬高 15 cm；記錄為 `posture_rest_on`/`posture_rest_off`）。只用於次要穩健度分析，**絕不計入 T1 主靜止**。要略過就加 `--posture-sec 0`，總長變為約 `5.0 min`。
      ```bash
-     python3 src/pc/run_probe_cues.py --mode post --out <ID>_d2_post_task.csv
+     python3 src/pc/run_probe_cues.py --mode post --out data/<ID>/<ID>_d2_post_task.csv
      ```
-   - 實驗後以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型完成配對主對照與 2×2 消融分析。
-7. **收尾（3 min）**：填寫 NASA-TLX、備份全資料夾檔案（含 `manifest.json`）。
+   - 實驗後，以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型（`<ID>_d1_S`），完成配對主對照與 2×2 消融分析。
+7. **收尾（3 min）**：填寫 NASA-TLX；備份 Windows `data\<ID>\` 與 WSL `data/<ID>/` 兩邊整個資料夾（含 `manifest.json`、`_d1_enroll.json`、`_d2_reload.json`）。
+
+> **Day 2 時間合計約 32 min**：重戴 4＋重載 1＋Pre-Probe 2.7＋閉迴路 13＋休息 2＋Post-Probe 6＋收尾 3。
 
 ---
 
 ## 4. 緊急處置速查
-- **手臂異常移動／碰撞風險**：立刻按實體急停 → 當天記錄原因。
-- **出現 `deadman`（>0.5 s 無心跳）或 `track_hold`（>4 cm 追蹤誤差）或力矩保護**：手臂會自動停住；受試者先完全放鬆恢復，若重複出現即中止並重跑第 0 節 `loop_jitter.py`。
-- **出現空抓（`!! 空抓`）**：夾爪自動張開並丟棄該次 `grip_close` 標籤，按 S（`down`）退出重對準即可。
+- **手臂異常移動／碰撞風險**：立刻按實體急停，當天記錄原因。
+- **出現 `deadman`（>0.5 s 無心跳）、`track_hold`（>4 cm 追蹤誤差）或力矩保護**：手臂會自動停住。受試者先完全放鬆恢復；若重複出現，就中止並重跑第 0 節的 `loop_jitter.py`。
+- **出現空抓（`!! 空抓`）**：夾爪自動張開並丟棄該次 `grip_close` 標籤，按 S（`down`）退出重新對準即可。
+- **`--profile t1_r21` 拒絕啟動**：
+  - `Working tree is dirty`：用 `git status` 找出寫錯位置的檔案，移到 `data/<ID>/`。
+  - `scene SHA-256 mismatch`：場景檔被改過或沒提交，回到 §1.3 處理。

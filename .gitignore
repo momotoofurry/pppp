@@ -17,3 +17,6 @@ results/selftest_T00/*_tmp_*
 results/selftest_T00/closed_loop_fw*ux_v*.csv
 results/selftest_T00/closed_loop_fw*ux_v*.txt
 results/selftest_T00/closed_loop_fw_trials_s7*_1202.csv
+# R21 session data (SOP_Kinova_R21.md): keep every recording under data/<ID>/ so the
+# t1_r21 profile's clean-tree check (git status --porcelain) still passes during a session
+data/
