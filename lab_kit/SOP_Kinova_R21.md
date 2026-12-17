@@ -102,6 +102,13 @@
    python3 src/pc/sim/kinova_trials.py make --profile t1_r21 --n 0 --practice 4 --seed <YYYYMMDD> --out data/<ID>/trials_<ID>_d1.csv
    ```
    > Day-1 練習中的線上更新只影響當天；Day 2 一律從 `_d1_S` 重新載入。
+**5＋（探索性追加，選做，約 13 min）Day 1 日常活動閒置段**：[AMENDMENT_2026-12-17](../results/tnsre_r21/AMENDMENT_2026-12-17_EXPLORATORY_BLOCKS.md)，不屬於 R21 預註冊分析；累了就跳過，Day 2 那段比較重要。
+   - 熟悉練習做完後**先關 `assist_ros.py`、Kinova 解除武裝**，`_d1_P` 的橋接**保持錄製不要關**。
+   - 照畫面做 6 種日常活動，每種 2 分鐘，中間 10 s 換手：打字 → 寫字 → 滑手機 → 喝水 → 邊講話邊比手勢 → 整理桌面。**照平常的樣子做，不要刻意放鬆或避免手腕動作**。
+   - 活動中發生意外（打噴嚏、不小心做出手勢、扯到線）就按 `m` 記時間點；按 `n` 可以打一句註記。
+   ```powershell
+   python src\pc\run_adl_block.py --out D:\r21_data\<ID>\<ID>_d1_adl_task.csv
+   ```
 6. **Day 1 資料檢查**（離開前；只讀）：
    ```bash
    python3 tools/postcheck.py --id <ID> --day 1
@@ -161,6 +168,17 @@
      python src\pc\run_probe_cues.py --mode post --out D:\r21_data\<ID>\<ID>_d2_post_task.csv
      ```
    - 實驗後，以同一份 `<ID>_d2_emg.csv` 離線重播 Day-1 `Static` 模型（`<ID>_d1_S`），完成配對主對照與 2×2 消融分析（T1 評分見第 8 步）。
+**6＋（探索性追加，約 15 min）低力道嘗試＋日常活動閒置段**：[AMENDMENT_2026-12-17](../results/tnsre_r21/AMENDMENT_2026-12-17_EXPLORATORY_BLOCKS.md)，**排在 Post-Probe 之後**，不屬於 R21 預註冊分析，不影響 T1 評分。
+   - **TrignoBridge 繼續錄（`_d2` 的 EMG／MCU 不要關），`assist_ros.py` 維持關閉、Kinova 解除武裝**。全程零 `cal`、零標籤。
+   - **低力道嘗試（約 2 min）**：18 個提示（6 類 × 3），跟 Post-Probe 一樣，但**每次只用平常一半以下的力道**做出手勢，維持 4 s。畫面最後會印一行「純桌面靜止 0.0 s」，那是關掉的靜止段，可以忽略。
+     ```powershell
+     python src\pc\run_probe_cues.py --mode post --rest-sec 0 --posture-sec 0 --seed 2027 --out D:\r21_data\<ID>\<ID>_d2_light_task.csv
+     ```
+   - **日常活動閒置段（約 13 min）**：同 Day 1 的 5＋，6 種活動各 2 分鐘；意外按 `m`、註記按 `n`。
+     ```powershell
+     python src\pc\run_adl_block.py --out D:\r21_data\<ID>\<ID>_d2_adl_task.csv
+     ```
+   - 太累就只做日常活動段；低力道段可以略過。`postcheck.py` 對這兩段只會印 `INFO`／`PASS`／`WARN`，**不會影響 `COMPLETE`**。
 7. **收尾（3 min）**：
    ```bash
    python3 tools/postcheck.py --id <ID> --day 2
@@ -176,7 +194,7 @@
 
 **每天手寫紀錄（程式不會記）**：環狀貼附記號與 slots（Day 2 另記與 Day 1 的偏差）、Day 1／Day 2 實際開始時間（間隔 ≥ 24 h）、`preflight_win.ps1` 印出的韌體 MD5、每次急停／`f` 強制退回／異常的時間與原因、任何重錄（例如 `--cond T`）。
 
-> **Day 2 時間合計約 32 min**：重戴 4＋重載 1＋Pre-Probe 2.7＋閉迴路 13＋休息 2＋Post-Probe 6＋收尾 3。
+> **Day 2 時間合計約 32 min**：重戴 4＋重載 1＋Pre-Probe 2.7＋閉迴路 13＋休息 2＋Post-Probe 6＋收尾 3。加上 6＋ 探索性追加約 15 min，共約 47 min；Day 1 若做 5＋，多約 13 min。
 
 ---
 

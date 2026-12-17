@@ -120,6 +120,52 @@ def within(st, times, rep, label):
         '' if inside else 'the EMG CSV does not cover these cues: was TrignoBridge recording?')
 
 
+def exploratory(rep, dirs, prefix, st, light=False, more_emg=()):
+    """AMENDMENT_2026-12-17 exploratory blocks (ADL idle block, light-force cues): reported as INFO / PASS / WARN
+    only, never FAIL, so they can never change COMPLETE / INCOMPLETE of the preregistered R21 check"""
+    spans = []
+
+    def covered(times, label):
+        if not spans:
+            spans.extend(s for s in [st] + [emg_stats(q) for q in (find(dirs, m) for m in more_emg) if q] if s and s.get('t0') is not None)
+        if spans and times and not any(s['t0'] <= min(times) and max(times) <= s['t1'] for s in spans):
+            rep('WARN', f'{label} outside the EMG recording', 'was TrignoBridge still recording?')
+    p = find(dirs, f'{prefix}_adl_task.csv')
+    if not p:
+        rep('INFO', f'{prefix}_adl_task.csv absent: ADL block not recorded (exploratory, optional)')
+    else:
+        rows = read_events(p)
+        on, secs, acts, aborted, times = {}, 0.0, [], [], []
+        for r in rows:
+            if r.get('segment') != 'adl':
+                continue
+            t, ev, tg = float(r['unix_ms']), r.get('event'), r.get('target', '')
+            times.append(t)
+            if ev == 'adl_on':
+                on[tg] = t
+            elif ev == 'adl_off':
+                if tg.endswith('_aborted'):
+                    aborted.append(tg)
+                elif tg in on:
+                    secs += (t - on.pop(tg)) / 1000.0
+                    acts.append(tg)
+        markers = sum(1 for r in rows if r.get('event') == 'marker')
+        rep('PASS' if acts and not aborted else 'WARN',
+            f'ADL block: {len(acts)} activities, {secs / 60:.1f} min, {markers} markers (exploratory)',
+            (f'aborted {aborted}' if aborted else '') or ('' if acts else 'no completed activity'))
+        covered(times, 'ADL block')
+    if light:
+        p = find(dirs, f'{prefix}_light_task.csv')
+        if not p:
+            rep('INFO', f'{prefix}_light_task.csv absent: light-force cues not recorded (exploratory, optional)')
+        else:
+            counts, times = cue_counts(read_events(p))
+            good = sorted(counts) == sorted(ACTIVE6) and all(v == 3 for v in counts.values())
+            rep('PASS' if good else 'WARN', f'light-force cues: {sum(counts.values())} (exploratory)',
+                '' if good else f'expected 3 x {ACTIVE6}, got {counts}')
+            covered(times, 'light-force cues')
+
+
 def check_mcu(rep, path, label):
     if not path:
         rep('FAIL', f'{label} MCU CSV missing')
@@ -195,6 +241,7 @@ def day1(rep, a, dirs):
         ok = j.get('live_lock_w', 0) > 0 and j.get('live_fingerprint_windows', 0) > 0 and j.get('live_fingerprint_sha256')
         rep('PASS' if ok else 'FAIL', f'Day-1 model on the board: lock_w {j.get("live_lock_w")}, '
             f'gate {j.get("live_gate_thr_nV")} nV, fingerprint {j.get("live_fingerprint_windows")} windows')
+    exploratory(rep, dirs, f'{a.id}_d1', st, more_emg=(f'{a.id}_d1_P_emg.csv',))   # ADL after the practice run
 
 
 def day2(rep, a, dirs):
@@ -262,6 +309,7 @@ def day2(rep, a, dirs):
     for f in (f'{nm}_task_events.csv', f'{nm}_board_events.csv', f'{nm}_assist_board.csv', f'{nm}_assist_labels.csv'):
         p = find(dirs, f)
         rep('PASS' if p and os.path.getsize(p) > 0 else 'FAIL', f'{f} present')
+    exploratory(rep, dirs, nm, st, light=True)
 
 
 def main():

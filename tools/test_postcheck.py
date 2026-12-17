@@ -73,6 +73,24 @@ def probe(path, reps, rest_s, posture=True):
             w.writerow([t + 40000, 'posture_rest', 'posture_rest_off', 'PostureRest'])
 
 
+def adl(path, start_s, n_acts=6, aborted=False):
+    acts = ['Typing', 'Writing', 'Phone', 'Drinking', 'Talking', 'Reaching'][:n_acts]
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['unix_ms', 'segment', 'event', 'target'])
+        t = T0 + start_s * 1000
+        w.writerow([t, 'meta', 'adl_config', 'activity_sec=10.00'])
+        w.writerow([t, 'adl', 'seg_start', 'adl_block'])
+        for i, a in enumerate(acts):
+            w.writerow([t, 'adl', 'adl_on', a])
+            if i == 1:
+                w.writerow([t + 3000, 'adl', 'marker', 'm'])
+            end = a + '_aborted' if aborted and i == len(acts) - 1 else a
+            w.writerow([t + 10000, 'adl', 'adl_off', end])
+            t += 12000
+        w.writerow([t, 'adl', 'seg_end', 'adl_block_aborted' if aborted else 'adl_block'])
+
+
 def run(sid, day, win, wsl):
     p = subprocess.run([sys.executable, os.path.join(HERE, 'postcheck.py'), '--id', sid, '--day', str(day),
                         '--win-dir', win, '--wsl-dir', wsl], capture_output=True, text=True)
@@ -84,6 +102,13 @@ def day1_folder(d, **kw):
     mcu(os.path.join(d, 'T99_d1_S_mcu.csv'))
     open(os.path.join(d, 'T99_d1_S_ops.csv'), 'w').write('1796191785669.4,note slots 16:11:15:5:16:11:15:5 -> ch 1-8,1\n')
     task_d1(os.path.join(d, 'T99_d1_S_task.csv'), kw.get('reps', 3))
+    if kw.get('adl'):
+        adl(os.path.join(d, 'T99_d1_adl_task.csv'), kw.get('adl_start', 100))
+    if kw.get('practice_emg'):                    # _d1_P recording, 300 s after the enrollment one ends
+        with open(os.path.join(d, 'T99_d1_P_emg.csv'), 'w', encoding='utf-8') as f:
+            f.write('unix_ms,frame,' + ','.join(f'ch{i}_V' for i in range(1, 9)) + '\n')
+            for k in range(int(300 * 2000)):
+                f.write(f'{T0 + 300000 + k * 0.5:.1f},{k},' + ','.join(['2e-5'] * 8) + '\n')
     if kw.get('enroll', True):
         json.dump({'live_lock_w': 88, 'live_gate_thr_nV': 1234, 'live_fingerprint_windows': 300,
                    'live_fingerprint_sha256': 'ab' * 32}, open(os.path.join(d, 'T99_d1_enroll.json'), 'w'))
@@ -98,6 +123,10 @@ def day2_folders(win, wsl, **kw):
     json.dump({'matches_day1': kw.get('match', True)}, open(os.path.join(win, 'T99_d2_reload.json'), 'w'))
     probe(os.path.join(win, 'T99_d2_pre_task.csv'), 1, 120)
     probe(os.path.join(win, 'T99_d2_post_task.csv'), 3, kw.get('post_rest', 180))
+    if kw.get('adl'):
+        adl(os.path.join(win, 'T99_d2_adl_task.csv'), kw.get('adl_start', 300), aborted=kw.get('adl_aborted', False))
+    if kw.get('light'):
+        probe(os.path.join(win, 'T99_d2_light_task.csv'), kw.get('light_reps', 3), 0, posture=False)
     for f in ('task_events', 'board_events', 'assist_board', 'assist_labels'):
         open(os.path.join(wsl, f'T99_d2_{f}.csv'), 'w').write('x\n')
     with open(os.path.join(wsl, 'T99_d2_trials_result.csv'), 'w', encoding='utf-8', newline='') as f:
@@ -143,6 +172,18 @@ def main():
     case('Day 2 dirty git in manifest', 2, False, 'dirty=True', dirty=True)
     case('Day 2 rejected windows not written', 2, False, 'not written', rejected=False)
     case('Day 2 slots differ from Day 1', 2, False, 'differ from Day 1', slots2='1-8')
+    # exploratory blocks (AMENDMENT_2026-12-17): never FAIL, never change COMPLETE
+    case('Day 1 with ADL block -> COMPLETE', 1, True, 'ADL block: 6 activities', adl=True)
+    case('Day 2 without exploratory blocks -> COMPLETE, noted', 2, True, 'ADL block not recorded')
+    case('Day 1 ADL after the enrollment EMG -> WARN only', 1, True, 'ADL block outside the EMG', adl=True,
+         adl_start=400)
+    case('Day 1 ADL inside the practice (_d1_P) EMG -> no WARN', 1, True, '0 WARN', adl=True, adl_start=400,
+         practice_emg=True)
+    case('Day 2 with ADL + light-force -> COMPLETE', 2, True, 'light-force cues: 18', adl=True, light=True)
+    case('Day 2 ADL marker counted', 2, True, '1 markers', adl=True)
+    case('Day 2 aborted ADL -> WARN only', 2, True, 'aborted', adl=True, adl_aborted=True)
+    case('Day 2 ADL after EMG ended -> WARN only', 2, True, 'ADL block outside the EMG', adl=True, adl_start=900)
+    case('Day 2 light-force short -> WARN only', 2, True, 'expected 3 x', light=True, light_reps=1)
     print('POSTCHECK ALL OK' if ok else 'POSTCHECK FAILED')
     sys.exit(0 if ok else 1)
 
